@@ -1,0 +1,185 @@
+import { finishSession, logSet, skipExercise, skipRest, startSession, updateSessionTimer, type ActiveSession, type ActualSet, type HistoryEntry, type SetPosition } from '../domain/session'
+import { changeLibrary, emptyPlan, type LibraryCommand } from '../domain/library'
+import { applyScheduleChange, type ScheduleChange } from '../domain/schedule'
+import { BackupError, type BackupV1 } from '../domain/backup'
+import type { TimerAction } from '../domain/rest-timer'
+import type { Id, PlanData, Settings } from '../domain/types'
+
+const databaseName = 'personal-workout-tracker'
+const singletonKey = 'current'
+const storeNames = ['meta', 'plan', 'active', 'history']
+const revisionKey = 'revision'
+
+export interface WorkoutState {
+  revision: number
+  plan: PlanData | undefined
+  active: ActiveSession | undefined
+  history: HistoryEntry[]
+}
+
+export type WorkoutCommand =
+  | { kind: 'restore'; backup: BackupV1 }
+  | { kind: 'library'; action: LibraryCommand }
+  | { kind: 'schedule'; action: ScheduleChange }
+  | { kind: 'settings'; preferences: Pick<Settings, 'keepScreenAwake' | 'soundEnabled' | 'vibrationEnabled'> }
+  | { kind: 'seed'; plan: PlanData }
+  | { kind: 'start'; id: Id; now: Date }
+  | { kind: 'log'; id: Id; position: SetPosition; actual: ActualSet }
+  | { kind: 'skip-exercise' | 'skip-rest'; id: Id; position: SetPosition }
+  | { kind: 'rest-timer'; id: Id; position: SetPosition; action: TimerAction }
+  | { kind: 'finish'; id: Id; now: Date; outcome: HistoryEntry['outcome'] }
+  | { kind: 'discard'; id: Id }
+
+export class StaleWorkoutState extends Error {}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export function openWorkoutDatabase(): Promise<IDBDatabase> {
+  const request = indexedDB.open(databaseName, 1)
+  return new Promise((resolve, reject) => {
+    let blocked = false
+    request.onupgradeneeded = () => {
+      const db = request.result
+      db.createObjectStore('meta').add(0, revisionKey)
+      db.createObjectStore('plan')
+      db.createObjectStore('active')
+      db.createObjectStore('history', { keyPath: 'id' }).createIndex('finishedAt', 'finishedAt')
+    }
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('กรุณาปิดแท็บอื่นของแอปแล้วลองเปิดข้อมูลอีกครั้ง'))
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => db.close()
+      if (blocked) db.close()
+      else resolve(db)
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function runTransaction<T>(
+  db: IDBDatabase,
+  mode: IDBTransactionMode,
+  operation: (tx: IDBTransaction) => Promise<T>,
+): Promise<T> {
+  const tx = db.transaction(storeNames, mode)
+  const committed = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('การบันทึกถูกยกเลิก'))
+  })
+  const result = operation(tx).catch((error: unknown) => {
+    try {
+      tx.abort()
+    } catch {
+      // A failed request can already have aborted the transaction.
+    }
+    throw error
+  })
+  const [value] = await Promise.all([result, committed])
+  return value
+}
+
+async function readState(tx: IDBTransaction): Promise<WorkoutState> {
+  const [revision, plan, active, history] = await Promise.all([
+    requestResult<number>(tx.objectStore('meta').get(revisionKey)),
+    requestResult<PlanData | undefined>(tx.objectStore('plan').get(singletonKey)),
+    requestResult<ActiveSession | undefined>(tx.objectStore('active').get(singletonKey)),
+    requestResult<HistoryEntry[]>(tx.objectStore('history').index('finishedAt').getAll()),
+  ])
+  return { revision, plan, active, history: history.reverse() }
+}
+
+export function readWorkoutState(db: IDBDatabase): Promise<WorkoutState> {
+  return runTransaction(db, 'readonly', readState)
+}
+
+export function readActiveWorkout(db: IDBDatabase): Promise<boolean> {
+  return runTransaction(db, 'readonly', async (tx) =>
+    !!(await requestResult(tx.objectStore('active').get(singletonKey))),
+  )
+}
+
+export function writeWorkoutState(
+  db: IDBDatabase,
+  expectedRevision: number,
+  command: WorkoutCommand,
+): Promise<WorkoutState> {
+  return runTransaction(db, 'readwrite', async (tx) => {
+    const meta = tx.objectStore('meta')
+    const planStore = tx.objectStore('plan')
+    const activeStore = tx.objectStore('active')
+    const history = tx.objectStore('history')
+
+    if (command.kind === 'finish' && await requestResult(history.get(command.id))) {
+      return readState(tx)
+    }
+
+    const revision = await requestResult<number>(meta.get(revisionKey))
+    if (revision !== expectedRevision) throw new StaleWorkoutState()
+
+    if (command.kind === 'seed') {
+      if (await requestResult(planStore.get(singletonKey))) return readState(tx)
+      planStore.add(command.plan, singletonKey)
+    } else if (command.kind === 'library' || command.kind === 'schedule') {
+      const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
+      const updated = command.kind === 'library'
+        ? changeLibrary(plan, command.action, () => crypto.randomUUID())
+        : applyScheduleChange(plan, command.action)
+      planStore.put(updated, singletonKey)
+    } else if (command.kind === 'settings') {
+      const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
+      planStore.put({ ...plan, settings: { ...plan.settings, ...command.preferences } }, singletonKey)
+    } else if (command.kind === 'restore') {
+      if (await requestResult(activeStore.get(singletonKey))) {
+        throw new BackupError('จบหรือยกเลิกเซสชันค้างก่อนกู้คืนข้อมูล')
+      }
+      planStore.put(command.backup.plan, singletonKey)
+      history.clear()
+      for (const entry of command.backup.history) history.add(entry)
+    } else {
+      const active = await requestResult<ActiveSession | undefined>(activeStore.get(singletonKey))
+      if (command.kind === 'start') {
+        if (active) throw new Error('มีเซสชันที่กำลังทำอยู่')
+        const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey))
+        if (!plan) throw new Error('ยังไม่มีแผนสำหรับวันนี้')
+        activeStore.add(startSession(plan, command.now, command.id), singletonKey)
+      } else {
+        if (active?.id !== command.id) throw new StaleWorkoutState()
+        switch (command.kind) {
+          case 'log':
+            activeStore.put(logSet(active, command.position, command.actual), singletonKey)
+            break
+          case 'skip-exercise':
+            activeStore.put(skipExercise(active, command.position), singletonKey)
+            break
+          case 'skip-rest':
+            activeStore.put(skipRest(active, command.position), singletonKey)
+            break
+          case 'rest-timer': {
+            const next = updateSessionTimer(active, command.position, command.action)
+            if (next === active) return readState(tx)
+            activeStore.put(next, singletonKey)
+            break
+          }
+          case 'finish':
+            history.add(finishSession(active, command.now, command.outcome))
+            activeStore.delete(singletonKey)
+            break
+          case 'discard':
+            activeStore.delete(singletonKey)
+            break
+        }
+      }
+    }
+
+    meta.put(revision + 1, revisionKey)
+    return readState(tx)
+  })
+}

@@ -1,0 +1,57 @@
+import { computed, inject, onMounted, onUnmounted, provide, reactive, ref, type InjectionKey, type Ref } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+
+const formDraftsKey: InjectionKey<Set<Readonly<Ref<boolean>>>> = Symbol('form drafts')
+
+export function provideFormDrafts() {
+  const drafts = reactive(new Set<Readonly<Ref<boolean>>>())
+  provide(formDraftsKey, drafts)
+  return computed(() => Array.from(drafts).some((draft) => draft.value))
+}
+
+export function trackFormDraft(dirty: Readonly<Ref<boolean>>) {
+  const drafts = inject(formDraftsKey, undefined)
+  if (!drafts) return
+  drafts.add(dirty)
+  onUnmounted(() => drafts.delete(dirty))
+}
+
+export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T) {
+  const clone = (value: T): T => JSON.parse(JSON.stringify(value))
+  const serialize = (value: T | undefined) => JSON.stringify(value)
+  const original = ref(serialize(readLatest()))
+  const draft = ref(clone(readLatest() ?? create()))
+  const clean = ref(serialize(draft.value))
+  const dirty = computed(() => serialize(draft.value) !== clean.value)
+  trackFormDraft(dirty)
+  const conflict = computed(() => original.value !== serialize(readLatest()))
+
+  function confirmLeave() {
+    return !dirty.value || window.confirm('ทิ้งการแก้ไขที่ยังไม่ได้บันทึกหรือไม่')
+  }
+
+  function beforeUnload(event: BeforeUnloadEvent) {
+    if (!dirty.value) return
+    event.preventDefault()
+    event.returnValue = ''
+  }
+
+  onBeforeRouteLeave(confirmLeave)
+  onBeforeRouteUpdate(confirmLeave)
+  onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+  onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
+
+  function markSaved() {
+    clean.value = serialize(draft.value)
+  }
+
+  function useLatest() {
+    const latest = readLatest()
+    if (!latest || !confirmLeave()) return
+    original.value = serialize(latest)
+    draft.value = clone(latest) as typeof draft.value
+    markSaved()
+  }
+
+  return { draft, conflict, useLatest, markSaved, payload: () => clone(draft.value) }
+}

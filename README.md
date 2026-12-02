@@ -19,3 +19,9 @@
 ในหน้า **ตั้งค่า** เลือก **ส่งออกไฟล์สำรอง** เพื่อดาวน์โหลด JSON ของแผน คลัง การตั้งค่า และประวัติที่เสร็จแล้ว เก็บไฟล์นี้ไว้นอกโฟลเดอร์ `code/` เมื่อต้องการกู้คืน ให้จัดการเซสชันค้างก่อน เลือกไฟล์ JSON ตรวจตัวอย่าง แล้วกดยืนยันแทนที่ข้อมูลในเครื่องค่ะ
 
 ลอง PWA ด้วย `pnpm build` และ `pnpm preview` เปิด **ตั้งค่า** แล้วรอข้อความ **พร้อมใช้ออฟไลน์** ก่อนตัดเครือข่าย หน้านี้มีคำแนะนำติดตั้งสำหรับเบราว์เซอร์ที่ใช้อยู่ เมื่อมีอัปเดต ให้จบเซสชันและจัดการฟอร์มที่ค้างก่อนเลือกเปิดเวอร์ชันใหม่ หากจะเสิร์ฟจาก subpath ให้ build ด้วย base ที่ตรงกับตำแหน่งจริง เช่น `pnpm build --base=/workout-demo/` ค่ะ
+
+## GitHub Pages
+
+ลอง build สำหรับ Pages ในเครื่องด้วย `pnpm build --base=/personal-workout-tracker/` แล้วเปิด `pnpm preview --base=/personal-workout-tracker/` ค่ะ
+
+เมื่ออนุมัติการเผยแพร่แล้ว ให้ตั้ง **Settings → Pages → Source → GitHub Actions** และกด **Actions → Deploy to GitHub Pages → Run workflow** โดยเลือก `main` ค่ะ Workflow ตรวจ typecheck และ tests แล้วเผยแพร่ `dist/` ไปที่ [Personal Workout Tracker](https://nont65.github.io/personal-workout-tracker/) เก็บแผนจริง ประวัติ และไฟล์ JSON backup ไว้นอก repository และ build ค่ะ

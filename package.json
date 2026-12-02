@@ -5,10 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:seed": "vite --mode seed --host 127.0.0.1 --port 5174 --strictPort",
+    "typecheck": "vue-tsc -b",
+    "test": "vitest run",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@iconify-json/lucide": "^1.2.163",
+    "@nuxt/ui": "^4.13.1",
+    "tailwindcss": "^4.3.5",
     "vue": "^3.5.46",
     "vue-router": "^5.6.0"
   },
@@ -21,6 +27,7 @@
     "@vue/tsconfig": "^0.9.1",
     "typescript": "~6.0.3",
     "vite": "^8.4.0",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   }

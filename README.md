@@ -1,5 +1,27 @@
-# Vue 3 + TypeScript + Vite
+# Personal Workout Tracker
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+แอปบันทึกการออกกำลังกายสำหรับผู้ใช้คนเดียว ใช้ Vue 3, Vite และ TypeScript
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+- `pnpm install --frozen-lockfile` ติดตั้ง dependencies
+- `pnpm dev` เปิดแอปสำหรับพัฒนา หน้าวันนี้อยู่ที่ `#/` และประวัติอยู่ที่ `#/history`
+- `pnpm dev:seed` เปิดชุดตัวอย่าง 5 เทมเพลตและ 8 ท่าที่ [127.0.0.1:5174](http://127.0.0.1:5174) เมื่อยังไม่มีแผนบน origin นี้
+- `pnpm typecheck` ตรวจ TypeScript
+- `pnpm test` รัน Vitest
+- `pnpm build` สร้าง production build
+- `pnpm preview` เปิด production build ในเครื่อง
+
+เมื่อเปิดผ่าน `pnpm dev` และ IndexedDB ยังไม่มีแผน แอปจะเพิ่มแผนสมมติหนึ่งท่าให้ลองเริ่ม บันทึกเซ็ต และดูผลที่ `#/history` ค่าจริงและประวัติจะอยู่ใน browser storage ของ origin ที่เปิดใช้งาน Production build ที่เปิดด้วยฐานข้อมูลเปล่าจะแสดงว่ายังไม่มีแผนค่ะ
+
+เปิดเมนู **แผน** ที่ `#/plan` เพื่อดูตารางรายสัปดาห์ เข้าคลังท่า และจัดเทมเพลต เลือก **แก้แผน** ที่วันที่ต้องการเพื่อดูผลก่อนบันทึกการแก้เฉพาะวันหรือการเปลี่ยนถาวร ข้อมูลจะถูกบันทึกใน IndexedDB และเปิดได้หลัง reload ค่ะ
+
+โหมด `dev:seed` รองรับการลองแก้คลังและตารางและเริ่มเซสชันหลายท่าจากหน้าวันนี้ ส่วน `pnpm dev` ตามปกติใช้ลองหนึ่งเซ็ต เมื่อเทมเพลตกำหนดเวลาพักระหว่างเซ็ต ให้กด **เริ่มพัก** เพื่อเริ่มนับถอยหลัง หรือ **ข้ามพัก** เพื่อไปเซ็ตถัดไป ตั้งค่าเสียง การสั่น และการค้างหน้าจอได้ที่ `#/settings` ค่ะ
+
+ในหน้า **ตั้งค่า** เลือก **ส่งออกไฟล์สำรอง** เพื่อดาวน์โหลด JSON ของแผน คลัง การตั้งค่า และประวัติที่เสร็จแล้ว เก็บไฟล์นี้ไว้นอกโฟลเดอร์ `code/` เมื่อต้องการกู้คืน ให้จัดการเซสชันค้างก่อน เลือกไฟล์ JSON ตรวจตัวอย่าง แล้วกดยืนยันแทนที่ข้อมูลในเครื่องค่ะ
+
+ลอง PWA ด้วย `pnpm build` และ `pnpm preview` เปิด **ตั้งค่า** แล้วรอข้อความ **พร้อมใช้ออฟไลน์** ก่อนตัดเครือข่าย หน้านี้มีคำแนะนำติดตั้งสำหรับเบราว์เซอร์ที่ใช้อยู่ เมื่อมีอัปเดต ให้จบเซสชันและจัดการฟอร์มที่ค้างก่อนเลือกเปิดเวอร์ชันใหม่ หากจะเสิร์ฟจาก subpath ให้ build ด้วย base ที่ตรงกับตำแหน่งจริง เช่น `pnpm build --base=/workout-demo/` ค่ะ
+
+## GitHub Pages
+
+ลอง build สำหรับ Pages ในเครื่องด้วย `pnpm build --base=/personal-workout-tracker/` แล้วเปิด `pnpm preview --base=/personal-workout-tracker/` ค่ะ
+
+เมื่ออนุมัติการเผยแพร่แล้ว ให้ตั้ง **Settings → Pages → Source → GitHub Actions** และกด **Actions → Deploy to GitHub Pages → Run workflow** โดยเลือก `main` ค่ะ Workflow ตรวจ typecheck และ tests แล้วเผยแพร่ `dist/` ไปที่ [Personal Workout Tracker](https://nont65.github.io/personal-workout-tracker/) เก็บแผนจริง ประวัติ และไฟล์ JSON backup ไว้นอก repository และ build ค่ะ

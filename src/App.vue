@@ -1,7 +1,68 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import UApp from '@nuxt/ui/components/App.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import { th } from '@nuxt/ui/locale'
+import UButton from '@nuxt/ui/components/Button.vue'
+import { RouterLink, RouterView } from 'vue-router'
+import { onMounted } from 'vue'
+import { provideFormDrafts } from './composables/form-draft'
+import { usePwa } from './composables/pwa'
+import { provideWorkout } from './composables/workout'
+
+const { state, error, loading, load, saving, hasActiveWorkout } = provideWorkout()
+const dirtyDraft = provideFormDrafts()
+const { enabled, offline, update, postponed, applying, updateError, installHelp, applyUpdate } = usePwa(async () => {
+  try {
+    if (await hasActiveWorkout()) return 'จบหรือยกเลิกเซสชันค้างก่อนอัปเดต'
+  } catch {
+    return 'ตรวจเซสชันค้างไม่ได้ กรุณาลองอัปเดตอีกครั้ง'
+  }
+  if (saving.value || loading.value) return 'รอให้การบันทึกหรือโหลดข้อมูลเสร็จก่อนอัปเดต'
+  return dirtyDraft.value ? 'บันทึกหรือทิ้งการแก้ไขในหน้านี้ก่อนอัปเดต' : ''
+})
+const navigation = [
+  { name: 'today', label: 'วันนี้', icon: 'i-lucide-house' },
+  { name: 'plan', label: 'แผน', icon: 'i-lucide-calendar-days' },
+  { name: 'history', label: 'ประวัติ', icon: 'i-lucide-history' },
+  { name: 'settings', label: 'ตั้งค่า', icon: 'i-lucide-settings' },
+] as const
+
+onMounted(load)
 </script>
 
 <template>
-  <HelloWorld />
+  <UApp :locale="th" :toaster="null">
+    <header v-if="$route.name !== 'workout'" class="shell">
+      <p class="app-name"><UIcon name="i-lucide-dumbbell" aria-hidden="true" /> Personal Workout Tracker</p>
+      <nav class="main-nav" aria-label="เมนูหลัก">
+        <RouterLink v-for="item in navigation" :key="item.name" :to="{ name: item.name }"
+          :class="{ 'in-plan': item.name === 'plan' && $route.path.startsWith('/plan/') }">
+          <UIcon :name="item.icon" aria-hidden="true" />
+          {{ item.label }}
+        </RouterLink>
+      </nav>
+    </header>
+    <main class="shell" :class="{ 'workout-shell': $route.name === 'workout' }">
+      <section v-if="enabled && (update || updateError) && (!postponed || $route.name === 'settings')" class="empty-state pwa-notice" aria-label="อัปเดตแอป">
+        <p v-if="update" role="status">{{ update === 'waiting' ? 'มีเวอร์ชันใหม่พร้อมอัปเดต' : 'เวอร์ชันใหม่พร้อมเปิดใช้ในแท็บนี้' }}</p>
+        <p v-if="state?.active">จบหรือยกเลิกเซสชันค้างก่อนอัปเดต</p>
+        <p v-else-if="dirtyDraft">บันทึกหรือทิ้งการแก้ไขในหน้านี้ก่อนอัปเดต</p>
+        <p v-if="updateError" role="alert">{{ updateError }}</p>
+        <div v-if="update" class="library-actions">
+          <UButton type="button" :disabled="applying || saving || loading || dirtyDraft" @click="applyUpdate">
+            {{ applying ? 'กำลังอัปเดต…' : update === 'waiting' ? 'อัปเดตตอนนี้' : 'เปิดเวอร์ชันใหม่' }}
+          </UButton>
+          <UButton color="neutral" variant="outline" v-if="!postponed" type="button" :disabled="applying" @click="postponed = true">อัปเดตภายหลัง</UButton>
+        </div>
+      </section>
+      <section v-if="enabled && $route.name === 'settings'" class="empty-state pwa-notice" aria-label="การติดตั้งและออฟไลน์">
+        <p role="status">{{ offline === 'ready' ? 'พร้อมใช้ออฟไลน์' : offline === 'preparing' ? 'กำลังเตรียมไฟล์สำหรับใช้ออฟไลน์' : 'เตรียมใช้ออฟไลน์ไม่สำเร็จ' }}</p>
+        <p>{{ installHelp }}</p>
+      </section>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="loading" role="status">กำลังโหลดข้อมูล…</p>
+      <RouterView v-else-if="state" :key="$route.path" />
+      <UButton color="neutral" variant="outline" v-else type="button" @click="load">ลองโหลดใหม่</UButton>
+    </main>
+  </UApp>
 </template>

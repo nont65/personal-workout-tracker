@@ -41,7 +41,7 @@ function move(phase: Phase, from: number, to: number) {
 
 function changeMode(item: ExercisePrescription, mode: Target['mode']) {
   const reps = 'reps' in item.target ? item.target.reps : 1
-  const durationSeconds = 'durationSeconds' in item.target ? item.target.durationSeconds : 1
+  const durationSeconds = item.target.mode === 'reps' ? undefined : item.target.durationSeconds
   if (mode === 'reps') item.target = { mode, reps }
   if (mode === 'duration') item.target = { mode, durationSeconds }
   if (mode === 'both') item.target = { mode, reps, durationSeconds }
@@ -87,7 +87,11 @@ async function submit() {
             </select>
           </label>
           <label v-if="item.target.mode !== 'duration'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
-          <label v-if="item.target.mode !== 'reps'">เวลา (วินาที) <input v-model.number="item.target.durationSeconds" type="number" min="1" step="1" required></label>
+          <label v-if="item.target.mode !== 'reps'">
+            เวลาเป้าหมาย (วินาที)
+            <input :value="item.target.durationSeconds" type="number" min="1" step="1" required
+              @input="item.target.durationSeconds = ($event.target as HTMLInputElement).value === '' ? undefined : ($event.target as HTMLInputElement).valueAsNumber">
+          </label>
           <label>พักระหว่างเซ็ต (วินาที) <input v-model.number="item.restSeconds" type="number" min="0" step="1" required></label>
           <label>พักก่อนท่าถัดไป (วินาที) <input :value="item.restAfterExerciseSeconds ?? 0" type="number" min="0" step="1" required @input="item.restAfterExerciseSeconds = ($event.target as HTMLInputElement).valueAsNumber"></label>
           <label class="template-notes">หมายเหตุ <UTextarea v-model="item.notes" class="field-control" /></label>

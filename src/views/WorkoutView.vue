@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
-import { useSetCountdown } from '../composables/set-countdown'
+import { useSetTimer } from '../composables/set-timer'
 import { exerciseAt, formatSetResult, formatTarget, validateActualSet, type HistoryEntry } from '../domain/session'
 import { phaseNames } from './workout-labels'
 
@@ -28,7 +28,7 @@ const stepHeading = ref<HTMLElement>()
 const repsInput = ref<HTMLInputElement>()
 const editingReps = ref(false)
 const reps = ref<number | ''>('')
-const duration = ref<number | ''>('')
+const recordedSeconds = ref<number>()
 const zone = ref<number | ''>('')
 const validation = ref('')
 const stepKey = computed(() => JSON.stringify([active.value?.id, active.value?.step, position.value]))
@@ -38,18 +38,21 @@ const targetReps = computed(() => {
 })
 const targetSeconds = computed(() => {
   const target = current.value?.target
-  return target && target.mode !== 'reps' ? target.durationSeconds : 0
+  return target && target.mode !== 'reps' ? (target.durationSeconds ?? 0) : 0
 })
 const {
   seconds: setSeconds, status: setTimerStatus, start: startSetTimer,
   pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer,
-} = useSetCountdown(targetSeconds, (seconds) => { duration.value = seconds })
+} = useSetTimer(targetSeconds, (seconds) => {
+  recordedSeconds.value = seconds
+  validation.value = ''
+})
 
 watch(stepKey, () => {
   resetSetTimer()
   editingReps.value = false
   reps.value = ''
-  duration.value = ''
+  recordedSeconds.value = undefined
   zone.value = ''
   validation.value = ''
   stepHeading.value?.focus()
@@ -61,8 +64,24 @@ onBeforeRouteLeave(() => {
 })
 
 function useSetTimerPrimary() {
-  if (setTimerStatus.value === 'running') pauseSetTimer()
-  else startSetTimer()
+  if (setTimerStatus.value === 'running') {
+    pauseSetTimer()
+    return
+  }
+  if (setTimerStatus.value !== 'paused') {
+    recordedSeconds.value = undefined
+    validation.value = ''
+  }
+  startSetTimer()
+}
+
+async function stopAndRecordSet() {
+  const seconds = stopSetTimer()
+  if (seconds === undefined && setTimerStatus.value !== 'completed') {
+    validation.value = 'จับเวลาอย่างน้อย 1 วินาทีก่อนบันทึก'
+    return
+  }
+  await record()
 }
 
 async function editReps() {
@@ -77,11 +96,17 @@ async function record() {
   const session = active.value
   const exercise = current.value
   if (session?.step !== 'working' || !exercise) return
+  if (exercise.target.mode !== 'reps' && recordedSeconds.value === undefined) {
+    validation.value = targetSeconds.value > 0
+      ? 'จับเวลาให้ครบ หรือกดหยุดและบันทึกเซ็ตหลังจับเวลาอย่างน้อย 1 วินาที'
+      : 'กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง'
+    return
+  }
 
   const repsToSave = editingReps.value ? reps.value : targetReps.value
   const actual = {
     actualReps: repsToSave === '' ? undefined : repsToSave,
-    actualDurationSeconds: exercise.target.mode === 'reps' || duration.value === '' ? undefined : duration.value,
+    actualDurationSeconds: exercise.target.mode === 'reps' ? undefined : recordedSeconds.value,
     heartRateZone: exercise.kind !== 'cardio' || zone.value === '' ? undefined : zone.value,
   }
   validation.value = validateActualSet(exercise, actual) ?? ''
@@ -133,13 +158,13 @@ async function cancel() {
       <h2 ref="stepHeading" tabindex="-1">{{ current.name }}</h2>
       <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
       <p class="workout-target">เป้าหมาย {{ formatTarget(current.target) }}</p>
-      <div v-if="current.target.mode !== 'reps'" class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
+      <div v-if="targetSeconds > 0" class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
         <p id="set-stopwatch-label">จับเวลาเซ็ต</p>
         <p role="timer" aria-label="เวลาเซ็ตคงเหลือ">{{ setSeconds }} วินาที</p>
-        <p v-if="setTimerStatus === 'completed'" role="status">ครบเวลาเซ็ต</p>
+        <p v-if="recordedSeconds !== undefined" role="status">จับเวลาได้ {{ recordedSeconds }} วินาที</p>
         <div class="library-actions">
           <UButton type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
-          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="stopSetTimer">หยุดจับเวลา</UButton>
+          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="stopAndRecordSet">หยุดและบันทึกเซ็ต</UButton>
         </div>
       </div>
       <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
@@ -158,10 +183,6 @@ async function cancel() {
           <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
           <input id="actual-reps" ref="repsInput" v-model.number="reps" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
         </template>
-      </template>
-      <template v-if="current.target.mode !== 'reps'">
-        <label for="actual-duration">เวลาที่ทำจริง (วินาที)</label>
-        <input id="actual-duration" v-model.number="duration" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
       </template>
       <template v-if="current.kind === 'cardio'">
         <label for="actual-zone">โซนหัวใจ (เว้นได้)</label>

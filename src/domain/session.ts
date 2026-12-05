@@ -220,8 +220,8 @@ export function finishSession(session: ActiveSession, now: Date, outcome: Histor
 
 export function formatTarget(target: Target): string {
   if (target.mode === 'reps') return `${target.reps} ครั้ง`
-  if (target.mode === 'duration') return `${target.durationSeconds} วินาที`
-  return `${target.reps} ครั้ง / ${target.durationSeconds} วินาที`
+  const time = target.durationSeconds === undefined ? 'ยังไม่ได้กำหนดเวลา' : `${target.durationSeconds} วินาที`
+  return target.mode === 'duration' ? time : `${target.reps} ครั้ง / ${time}`
 }
 
 export function formatSetResult(result: SetResult): string {

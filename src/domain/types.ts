@@ -8,8 +8,8 @@ export type ExerciseKind = 'movement' | 'cardio'
 
 export type Target =
   | { mode: 'reps'; reps: number }
-  | { mode: 'duration'; durationSeconds: number }
-  | { mode: 'both'; reps: number; durationSeconds: number }
+  | { mode: 'duration'; durationSeconds?: number }
+  | { mode: 'both'; reps: number; durationSeconds?: number }
 
 export interface ExerciseDefinition {
   id: Id

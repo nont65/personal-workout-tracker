@@ -32,6 +32,16 @@ function fullFile() {
 }
 
 describe('backup v1', () => {
+  it('round-trips an activity without a time target and keeps its actual duration', () => {
+    const plan = createExamplePlan()
+    plan.templates[0]!.phases.main[0]!.target = { mode: 'duration' }
+    const session = startSession(plan, now, 'untimed-target')
+    const entry = finishSession(logSet(session, repsPosition, { actualDurationSeconds: 135 }), later)
+    const parsed = restore(createBackup(plan, [entry], later))
+    expect(parsed.plan.templates[0]?.phases.main[0]?.target).toEqual({ mode: 'duration' })
+    expect(parsed.history[0]?.results[0]).toMatchObject({ actualDurationSeconds: 135 })
+  })
+
   it('preserves exercise rest in plans and snapshots and validates it on import', () => {
     const plan = createExamplePlan()
     const item = plan.templates[0]!.phases.main[0]!

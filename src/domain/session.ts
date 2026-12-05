@@ -232,3 +232,20 @@ export function formatSetResult(result: SetResult): string {
   if (result.heartRateZone !== undefined) values.push(`โซน ${result.heartRateZone}`)
   return values.join(' / ')
 }
+
+export function exerciseProgress({ snapshot, results }: Pick<SessionData, 'snapshot' | 'results'>) {
+  // Snapshot item IDs identify prescriptions, even when they reference the same exercise.
+  const lastResult = new Map(results.map((result) => [result.itemId, result]))
+  const items = phases.flatMap((phase) => snapshot.phases[phase])
+  let completed = 0
+  let skipped = 0
+  let partial = 0
+  for (const item of items) {
+    const result = lastResult.get(item.itemId)
+    if (result?.setNumber === item.sets) {
+      if (result.status === 'skipped') skipped++
+      else completed++
+    } else if (result) partial++
+  }
+  return { total: items.length, completed, skipped, partial, handled: completed + skipped }
+}

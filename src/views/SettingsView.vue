@@ -53,14 +53,17 @@ async function testSound() {
       การตั้งค่าเปลี่ยนในอีกแท็บ
       <UButton color="neutral" variant="outline" type="button" @click="useLatest">โหลดการตั้งค่าล่าสุด</UButton>
     </div>
-    <USwitch v-model="draft.keepScreenAwake" label="ค้างหน้าจอขณะออกกำลังกาย" class="preference" />
-    <p v-if="!wakeLockSupported">เบราว์เซอร์นี้ไม่รองรับการค้างหน้าจอ</p>
-    <template v-if="soundSupported">
-      <USwitch v-model="draft.soundEnabled" label="เล่นเสียงเมื่อครบเวลาพัก" class="preference" />
-      <UButton color="neutral" variant="outline" type="button" @click="testSound">ทดลองเสียง</UButton>
-    </template>
-    <USwitch v-if="vibrationSupported" v-model="draft.vibrationEnabled" label="สั่นเมื่อครบเวลาพัก" class="preference" />
-    <UButton type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
+    <section class="empty-state preferences">
+      <h2>ระหว่างฝึก</h2>
+      <USwitch v-model="draft.keepScreenAwake" label="ค้างหน้าจอขณะออกกำลังกาย" class="preference" />
+      <p v-if="!wakeLockSupported">เบราว์เซอร์นี้ไม่รองรับการค้างหน้าจอ</p>
+      <template v-if="soundSupported">
+        <USwitch v-model="draft.soundEnabled" label="เล่นเสียงเมื่อครบเวลาพัก" class="preference" />
+        <UButton color="neutral" variant="outline" type="button" @click="testSound">ทดลองเสียง</UButton>
+      </template>
+      <USwitch v-if="vibrationSupported" v-model="draft.vibrationEnabled" label="สั่นเมื่อครบเวลาพัก" class="preference" />
+      <UButton block type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
+    </section>
   </form>
   <p v-if="status" role="status">{{ status }}</p>
   <BackupPanel @restored="refreshSettings" />

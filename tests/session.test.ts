@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
-import { finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
+import { exerciseProgress, finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
 
 it('uses 60 seconds between sets and 90 before the next exercise across phases', () => {
   const plan = createExamplePlan()
@@ -167,4 +167,20 @@ it('can complete a workout after explicitly skipping every exercise', () => {
   while (session.step === 'working') session = skipExercise(session, session.current)
   expect(session.step).toBe('readyToFinish')
   expect(finishSession(session, now).results.map(({ status }) => status)).toEqual(Array(7).fill('skipped'))
+})
+
+it('counts snapshot exercises only when their last set is saved or skipped', () => {
+  const plan = createExamplePlan()
+  const first = plan.templates[0]!.phases.main[0]!
+  first.sets = 3
+  plan.templates[0]!.phases.main.push({ ...first, id: 'same-exercise-again', sets: 1 })
+  const initial = startSession(plan, now, 'exercise-progress')
+  const partial = logSet(initial, position, { actualReps: 5 })
+
+  expect(exerciseProgress(partial)).toEqual({ total: 2, completed: 0, skipped: 0, partial: 1, handled: 0 })
+  const restored = structuredClone(partial)
+  const skipped = skipExercise(restored, { ...position, setNumber: 2 })
+  expect(exerciseProgress(skipped)).toEqual({ total: 2, completed: 0, skipped: 1, partial: 0, handled: 1 })
+  const completed = logSet(skipped, { ...position, itemId: 'same-exercise-again' }, { actualReps: 5 })
+  expect(exerciseProgress(completed)).toEqual({ total: 2, completed: 1, skipped: 1, partial: 0, handled: 2 })
 })

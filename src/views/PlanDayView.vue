@@ -87,20 +87,21 @@ async function submit() {
 </script>
 
 <template>
-  <RouterLink :to="back">กลับตารางรายสัปดาห์</RouterLink>
+  <UButton :to="back" variant="ghost" icon="i-lucide-arrow-left">กลับตารางรายสัปดาห์</UButton>
   <h1>แก้แผนรายวัน</h1>
   <p v-if="!date">วันที่ในลิงก์ไม่ถูกต้อง</p>
   <template v-else>
     <h2><time :datetime="date">{{ weekday && weekdayNames[weekday] }} {{ formatPlanDate(date) }}</time></h2>
     <p v-if="current">แผนปัจจุบัน {{ resolutionLabel(current) }} <span v-if="sourceLabel(current)">· {{ sourceLabel(current) }}</span></p>
     <form class="library-form" :inert="saving" @submit.prevent="submit">
-      <label>วิธีแก้แผน
-        <select v-model="draft.kind">
-          <option value="daily">{{ date === today ? 'เฉพาะวันนี้' : 'เฉพาะวันที่เลือก' }}</option>
-          <option value="permanent">เปลี่ยนถาวร</option>
-          <option v-if="hasOverride || draft.kind === 'clear'" value="clear">ล้างแผนเฉพาะวัน</option>
-        </select>
-      </label>
+      <fieldset class="plan-scope">
+        <legend>การเปลี่ยนนี้มีผลเมื่อไร</legend>
+        <div class="scope-options">
+          <label><input v-model="draft.kind" type="radio" value="daily"> {{ date === today ? 'เฉพาะวันนี้' : 'เฉพาะวันที่เลือก' }}</label>
+          <label><input v-model="draft.kind" type="radio" value="permanent"> เปลี่ยนถาวร</label>
+          <label v-if="hasOverride || draft.kind === 'clear'"><input v-model="draft.kind" type="radio" value="clear"> ล้างแผนเฉพาะวัน</label>
+        </div>
+      </fieldset>
       <label v-if="draft.kind === 'permanent'">วันเริ่มมีผล
         <input v-model="draft.effectiveFrom" type="date" min="0001-01-01" max="9999-12-31" required>
       </label>
@@ -115,6 +116,7 @@ async function submit() {
       <p v-if="preview.message" role="status">{{ preview.message }}</p>
       <section v-if="after" class="empty-state">
         <h3>ผลหลังบันทึก</h3>
+        <p v-if="current"><strong>{{ resolutionLabel(current) }} → {{ resolutionLabel(after) }}</strong></p>
         <p>วันที่ {{ formatPlanDate(date) }} ใช้ {{ resolutionLabel(after) }} <span v-if="sourceLabel(after)">· {{ sourceLabel(after) }}</span></p>
         <p v-if="draft.kind === 'daily'">การเปลี่ยนนี้มีผลเฉพาะวันที่เลือก ล้างแผนเฉพาะวันได้จากหน้านี้</p>
         <template v-if="draft.kind === 'permanent' && action?.kind === 'permanent' && weekday">
@@ -139,7 +141,7 @@ async function submit() {
           </template>
         </template>
       </section>
-      <UButton type="submit" :disabled="saving || !preview.updated">{{ draft.kind === 'clear' ? 'ยืนยันล้างแผนเฉพาะวัน' : 'บันทึกแผน' }}</UButton>
+      <div class="editor-actions"><UButton block type="submit" :disabled="saving || !preview.updated">{{ draft.kind === 'clear' ? 'ยืนยันล้างแผนเฉพาะวัน' : 'บันทึกแผน' }}</UButton></div>
     </form>
   </template>
 </template>

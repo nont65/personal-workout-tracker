@@ -55,3 +55,10 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
 
   return { draft, conflict, useLatest, markSaved, payload: () => clone(draft.value) }
 }
+
+export function revealInvalidField(event: Event) {
+  if (!(event.target instanceof HTMLElement)) return
+  for (let section = event.target.closest('details'); section; section = section.parentElement?.closest('details') ?? null) {
+    section.open = true
+  }
+}

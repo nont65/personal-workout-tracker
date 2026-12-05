@@ -27,18 +27,22 @@ async function remove(template: WorkoutTemplate) {
   </div>
   <p v-if="!plan?.templates.length">ยังไม่มีเทมเพลตในคลัง</p>
   <ul v-else class="history-list">
-    <li v-for="template in plan.templates" :key="template.id" class="empty-state">
-      <h2>{{ template.name }}</h2>
-      <p>{{ phases.reduce((count, phase) => count + template.phases[phase].length, 0) }} ท่า</p>
-      <p v-if="template.archived">พักใช้แล้ว · ตารางเดิมยังใช้ได้เมื่อมีการอ้างถึง</p>
-      <p v-if="scheduled(template)">มีตารางอ้างถึงเทมเพลตนี้</p>
-      <div class="library-actions">
-        <UButton :to="{ name: 'template-edit', params: { id: template.id } }" variant="outline" icon="i-lucide-pencil"
-          :aria-label="'แก้ไข ' + template.name">แก้ไข</UButton>
-        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="save({ kind: 'library', action: { kind: 'copy-template', id: template.id } })">ทำสำเนา</UButton>
-        <UButton color="error" variant="soft" v-if="!template.archived || !scheduled(template)" type="button" :disabled="saving" @click="remove(template)">
-          {{ scheduled(template) ? 'พักใช้เทมเพลต' : 'ลบเทมเพลต' }}
-        </UButton>
+    <li v-for="template in plan.templates" :key="template.id" class="empty-state compact-item">
+      <div class="ui-row library-item">
+        <RouterLink :to="{ name: 'template-edit', params: { id: template.id } }" class="ui-list-link">
+          <span><strong>{{ template.name }}</strong><small>{{ phases.reduce((count, phase) => count + template.phases[phase].length, 0) }} ท่า</small><small v-if="template.archived">พักใช้แล้ว</small></span>
+          <span aria-hidden="true">›</span>
+        </RouterLink>
+        <details class="ui-menu">
+          <summary :aria-label="'ตัวเลือก ' + template.name">⋯</summary>
+          <div class="ui-menu-items">
+            <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="save({ kind: 'library', action: { kind: 'copy-template', id: template.id } })">ทำสำเนา</UButton>
+            <UButton color="error" variant="soft" v-if="!template.archived || !scheduled(template)" type="button" :disabled="saving" @click="remove(template)">
+              {{ scheduled(template) ? 'พักใช้เทมเพลต' : 'ลบเทมเพลต' }}
+            </UButton>
+            <p v-if="scheduled(template)">มีตารางอ้างถึงเทมเพลตนี้</p>
+          </div>
+        </details>
       </div>
     </li>
   </ul>

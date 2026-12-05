@@ -75,9 +75,8 @@ function normalizeTemplate(template: WorkoutTemplate, plan: PlanData): WorkoutTe
     requireValue(restAfterExercise === 0 || positive(restAfterExercise), 'เวลาพักก่อนท่าถัดไปต้องเป็นจำนวนเต็มตั้งแต่ 0 วินาที')
     const { target, preferredZones } = item
     requireValue(
-      (target.mode === 'reps' && positive(target.reps)) ||
-      (target.mode === 'duration' && positive(target.durationSeconds)) ||
-      (target.mode === 'both' && positive(target.reps) && positive(target.durationSeconds)),
+      (target.mode === 'duration' || positive(target.reps)) &&
+      (target.mode === 'reps' || (target.durationSeconds !== undefined && positive(target.durationSeconds))),
       'จำนวนครั้งและเวลาตามเป้าหมายต้องเป็นจำนวนเต็มบวก',
     )
     if (preferredZones) {

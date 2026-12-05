@@ -1,4 +1,4 @@
-import { phases } from './types'
+import { phases, singleTarget } from './types'
 import { localDateAt } from './local-date'
 import { resolveSchedule } from './schedule'
 import { changeRestTimer, type RestTimer, type TimerAction } from './rest-timer'
@@ -91,7 +91,7 @@ export function startSession(plan: PlanData, now: Date, id: Id): ActiveSession {
         prescriptionNotes: item.notes,
         mediaUrl: exercise.mediaUrl,
         sets: item.sets,
-        target: { ...item.target },
+        target: { ...singleTarget(item.target) },
         restSeconds: item.restSeconds,
         restAfterExerciseSeconds: item.restAfterExerciseSeconds,
         preferredZones: item.preferredZones && { ...item.preferredZones },
@@ -220,8 +220,8 @@ export function finishSession(session: ActiveSession, now: Date, outcome: Histor
 
 export function formatTarget(target: Target): string {
   if (target.mode === 'reps') return `${target.reps} ครั้ง`
-  if (target.mode === 'duration') return `${target.durationSeconds} วินาที`
-  return `${target.reps} ครั้ง / ${target.durationSeconds} วินาที`
+  const time = target.durationSeconds === undefined ? 'ยังไม่ได้กำหนดเวลา' : `${target.durationSeconds} วินาที`
+  return target.mode === 'duration' ? time : `${target.reps} ครั้ง / ${time}`
 }
 
 export function formatSetResult(result: SetResult): string {
@@ -231,4 +231,21 @@ export function formatSetResult(result: SetResult): string {
   if (result.actualDurationSeconds !== undefined) values.push(`${result.actualDurationSeconds} วินาที`)
   if (result.heartRateZone !== undefined) values.push(`โซน ${result.heartRateZone}`)
   return values.join(' / ')
+}
+
+export function exerciseProgress({ snapshot, results }: Pick<SessionData, 'snapshot' | 'results'>) {
+  // Snapshot item IDs identify prescriptions, even when they reference the same exercise.
+  const lastResult = new Map(results.map((result) => [result.itemId, result]))
+  const items = phases.flatMap((phase) => snapshot.phases[phase])
+  let completed = 0
+  let skipped = 0
+  let partial = 0
+  for (const item of items) {
+    const result = lastResult.get(item.itemId)
+    if (result?.setNumber === item.sets) {
+      if (result.status === 'skipped') skipped++
+      else completed++
+    } else if (result) partial++
+  }
+  return { total: items.length, completed, skipped, partial, handled: completed + skipped }
 }

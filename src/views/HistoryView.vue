@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useWorkout } from '../composables/workout'
-import { formatSetResult, formatTarget } from '../domain/session'
+import { exerciseProgress, formatSetResult, formatTarget } from '../domain/session'
 import { PLAN_TIME_ZONE } from '../domain/local-date'
 import { phases } from '../domain/types'
 import { formatPlanDate } from './schedule-labels'
 import { phaseNames } from './workout-labels'
 
+const route = useRoute()
 const { state } = useWorkout()
 const formatter = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: PLAN_TIME_ZONE })
 const history = computed(() => state.value?.history.map((entry) => ({
   ...entry,
+  progress: exerciseProgress(entry),
   details: phases.filter((phase) => entry.snapshot.phases[phase].length).map((phase) => ({
     phase,
     items: entry.snapshot.phases[phase].map((item) => ({
@@ -31,18 +34,20 @@ function unattemptedLabel(done: number, total: number) {
   <p v-if="!history.length" class="empty-state">ยังไม่มีประวัติการออกกำลังกาย</p>
   <ul v-else class="history-list">
     <li v-for="entry in history" :key="entry.id" class="empty-state">
-      <details>
+      <details :open="route.query.session === entry.id" class="ui-disclosure">
         <summary>
           <span class="history-summary">
             <strong>{{ entry.snapshot.templateName }}</strong>
             <UBadge :color="entry.outcome === 'endedEarly' ? 'warning' : 'success'" variant="soft">
               {{ entry.outcome === 'endedEarly' ? 'จบก่อนกำหนด' : 'เสร็จแล้ว' }}
             </UBadge>
-            <time :datetime="entry.plannedDate">{{ formatPlanDate(entry.plannedDate) }}</time>
+            <time :datetime="entry.finishedAt">{{ formatter.format(new Date(entry.finishedAt)) }}</time>
+            <small>เสร็จ {{ entry.progress.completed }} · ข้าม {{ entry.progress.skipped }}<template v-if="entry.progress.partial"> · ทำบางส่วน {{ entry.progress.partial }}</template> · ยังไม่ถึง {{ entry.progress.total - entry.progress.handled - entry.progress.partial }} ท่า</small>
           </span>
+          <span aria-hidden="true">⌄</span>
         </summary>
         <p>วันที่ตามแผน <time :datetime="entry.plannedDate">{{ formatPlanDate(entry.plannedDate) }}</time></p>
-        <p>จบเมื่อ <time :datetime="entry.finishedAt">{{ formatter.format(new Date(entry.finishedAt)) }}</time></p>
+
         <section v-for="{ phase, items } in entry.details" :key="phase">
           <h2>{{ phaseNames[phase] }}</h2>
           <div v-for="item in items" :key="item.itemId">

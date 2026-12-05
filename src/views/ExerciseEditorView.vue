@@ -4,7 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useFormDraft } from '../composables/form-draft'
+import { revealInvalidField, useFormDraft } from '../composables/form-draft'
 import { useWorkout } from '../composables/workout'
 import { templatesUsingExercise } from '../domain/library'
 import type { ExerciseDefinition } from '../domain/types'
@@ -33,24 +33,29 @@ async function submit() {
   <UButton :to="{ name: 'exercises' }" color="neutral" variant="ghost" icon="i-lucide-arrow-left" class="library-back">กลับคลังท่า</UButton>
   <h1>{{ id ? 'แก้ไขท่า' : 'เพิ่มท่า' }}</h1>
   <p v-if="missing">ไม่พบรายการท่านี้</p>
-  <form v-else class="library-form library-editor empty-state" :inert="saving" @submit.prevent="submit">
-    <p v-if="usages.length" class="library-impact">
-      เทมเพลตที่จะใช้ค่าที่แก้ในเซสชันใหม่: {{ usages.map(({ name }) => name).join(', ') }}
-    </p>
-    <div v-if="conflict" role="status">
-      รายการนี้เปลี่ยนหรือถูกลบในอีกแท็บ
-      <UButton color="neutral" variant="outline" v-if="latest" type="button" @click="useLatest">โหลดรายการล่าสุด</UButton>
+  <form v-else class="library-form library-editor" :inert="saving" @invalid.capture="revealInvalidField" @submit.prevent="submit">
+    <div class="empty-state exercise-fields">
+      <p v-if="usages.length" class="library-impact">
+        เทมเพลตที่จะใช้ค่าที่แก้ในเซสชันใหม่: {{ usages.map(({ name }) => name).join(', ') }}
+      </p>
+      <div v-if="conflict" role="status">
+        รายการนี้เปลี่ยนหรือถูกลบในอีกแท็บ
+        <UButton color="neutral" variant="outline" v-if="latest" type="button" @click="useLatest">โหลดรายการล่าสุด</UButton>
+      </div>
+      <label>ชื่อท่า <UInput v-model="draft.name" required class="field-control" /></label>
+      <label>ประเภทท่า
+        <select v-model="draft.kind">
+          <option value="movement">ท่าเคลื่อนไหว</option>
+          <option value="cardio">คาร์ดิโอ</option>
+        </select>
+      </label>
+      <label>คำแนะนำ <UTextarea v-model="draft.instructions" class="field-control" /></label>
+      <details class="ui-disclosure">
+        <summary>หมายเหตุและสื่อ <span aria-hidden="true">⌄</span></summary>
+        <label>หมายเหตุ <UTextarea v-model="draft.notes" class="field-control" /></label>
+        <label>ลิงก์สื่อ HTTPS <UInput v-model="draft.mediaUrl" type="url" class="field-control" /></label>
+      </details>
     </div>
-    <label>ชื่อท่า <UInput v-model="draft.name" required class="field-control" /></label>
-    <label>ประเภทท่า
-      <select v-model="draft.kind">
-        <option value="movement">ท่าเคลื่อนไหว</option>
-        <option value="cardio">คาร์ดิโอ</option>
-      </select>
-    </label>
-    <label>คำแนะนำ <UTextarea v-model="draft.instructions" class="field-control" /></label>
-    <label>หมายเหตุ <UTextarea v-model="draft.notes" class="field-control" /></label>
-    <label>ลิงก์สื่อ HTTPS <UInput v-model="draft.mediaUrl" type="url" class="field-control" /></label>
-    <UButton icon="i-lucide-save" type="submit" :disabled="saving || conflict">บันทึกท่า</UButton>
+    <div class="editor-actions"><UButton block icon="i-lucide-save" type="submit" :disabled="saving || conflict">บันทึกท่า</UButton></div>
   </form>
 </template>

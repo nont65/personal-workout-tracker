@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 
-export function useSetCountdown(targetSeconds: Readonly<Ref<number>>, onResult: (seconds: number) => void) {
+export function useSetTimer(targetSeconds: Readonly<Ref<number>>, onResult: (seconds: number) => void) {
   const status = ref<'idle' | 'running' | 'paused' | 'stopped' | 'completed'>('idle')
   const elapsedMs = ref(0)
   let startedAt = 0
@@ -10,10 +10,12 @@ export function useSetCountdown(targetSeconds: Readonly<Ref<number>>, onResult: 
   const seconds = computed(() => Math.ceil(Math.max(0, targetMs.value - elapsedMs.value) / 1000))
 
   function tick() {
-    elapsedMs.value = Math.min(targetMs.value, accumulatedMs + Math.max(0, Date.now() - startedAt))
-    if (elapsedMs.value === targetMs.value) {
+    const elapsed = accumulatedMs + Math.max(0, Date.now() - startedAt)
+    const limit = targetMs.value
+    elapsedMs.value = Math.min(limit, elapsed)
+    if (elapsedMs.value === limit) {
       status.value = 'completed'
-      onResult(targetSeconds.value)
+      onResult(limit / 1000)
     }
   }
 
@@ -49,7 +51,10 @@ export function useSetCountdown(targetSeconds: Readonly<Ref<number>>, onResult: 
     if (status.value !== 'paused') return
     status.value = 'stopped'
     const elapsedSeconds = Math.floor(elapsedMs.value / 1000)
-    if (elapsedSeconds > 0) onResult(elapsedSeconds)
+    if (elapsedSeconds > 0) {
+      onResult(elapsedSeconds)
+      return elapsedSeconds
+    }
   }
 
   return { seconds, status, start, pause, stop, reset }

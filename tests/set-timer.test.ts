@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { useSetCountdown } from '../src/composables/set-countdown'
+import { useSetTimer } from '../src/composables/set-timer'
 
-describe('set countdown', () => {
+describe('set timer', () => {
   let scope: ReturnType<typeof effectScope>
 
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe('set countdown', () => {
 
   it('excludes time spent paused and reports elapsed time when stopped early', () => {
     const result = vi.fn()
-    const timer = scope.run(() => useSetCountdown(ref(10), result))!
+    const timer = scope.run(() => useSetTimer(ref(10), result))!
     expect(timer.status.value).toBe('idle')
     expect(timer.seconds.value).toBe(10)
 
@@ -46,7 +46,7 @@ describe('set countdown', () => {
   it('reports the target once at zero even when ticks are delayed and clears the interval on reset or exit', () => {
     const target = ref(10)
     const result = vi.fn()
-    const timer = scope.run(() => useSetCountdown(target, result))!
+    const timer = scope.run(() => useSetTimer(target, result))!
     timer.start()
     vi.setSystemTime(45_000)
     vi.advanceTimersByTime(200)
@@ -66,5 +66,15 @@ describe('set countdown', () => {
     timer.start()
     scope.stop()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not start without a countdown target', () => {
+    const result = vi.fn()
+    const timer = scope.run(() => useSetTimer(ref(0), result))!
+    timer.start()
+    expect(timer.status.value).toBe('idle')
+    expect(timer.seconds.value).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(result).not.toHaveBeenCalled()
   })
 })

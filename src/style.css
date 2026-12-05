@@ -269,6 +269,22 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
   font-weight: 700;
 }
 
+.set-stopwatch {
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+  background: var(--ui-bg-muted);
+}
+
+.set-stopwatch [role='timer'] {
+  color: var(--ui-primary);
+  font-size: 2rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
 .workout-actions {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);

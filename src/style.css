@@ -2,11 +2,14 @@
 @import "@nuxt/ui";
 
 :root {
-  --ui-primary: var(--color-emerald-800);
+  --ui-primary: #2549bf;
   --ui-radius: 0.625rem;
-  --ui-bg: #f4f7f5;
-  --ui-bg-muted: #eaf2ed;
-  --ui-border: #d6e1da;
+  --ui-bg: #f3f6fc;
+  --ui-bg-muted: #eaf0ff;
+  --ui-border: #d7e1f7;
+  --ui-text-highlighted: #18243d;
+  --ui-text-muted: #475773;
+  --progress-track: #d0dcf4;
   font-family: system-ui, sans-serif;
   line-height: 1.6;
 }
@@ -118,7 +121,7 @@ summary { cursor: pointer; }
 .today-card {
   margin-bottom: 1rem;
   background: white;
-  background-image: linear-gradient(135deg, #e4f4eb, white 75%);
+  background-image: linear-gradient(135deg, var(--ui-bg-muted), white 75%);
 }
 
 .eyebrow {
@@ -263,8 +266,8 @@ main a.plan-shortcut:hover { background-color: var(--ui-bg-muted); }
 .plan-shortcut [data-slot='leadingIcon'] { color: var(--ui-primary); }
 
 .week-day-selected {
-  border-color: var(--color-emerald-600);
-  background: var(--color-emerald-50);
+  border-color: var(--ui-primary);
+  background: var(--ui-bg-muted);
 }
 
 main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
@@ -416,7 +419,7 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
   border: 1px solid var(--ui-border);
   border-radius: 1rem;
 }
-.ui-dialog::backdrop { background: #15282180; }
+.ui-dialog::backdrop { background: #18243d80; }
 .ui-dialog :is(h2, label) { margin-block: 0.5rem; }
 .ui-dialog select { width: 100%; }
 .exercise-progress { margin-block: 0.875rem; color: var(--ui-text-muted); font-size: 0.875rem; }
@@ -430,9 +433,9 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
   border-radius: 1rem;
   overflow: hidden;
   appearance: none;
-  background: var(--ui-border-accented);
+  background: var(--progress-track);
 }
-.exercise-progress progress::-webkit-progress-bar { background: var(--ui-border-accented); }
+.exercise-progress progress::-webkit-progress-bar { background: var(--progress-track); }
 .exercise-progress progress::-webkit-progress-value { background: var(--ui-primary); border-radius: 1rem; }
 .exercise-progress progress::-moz-progress-bar { background: var(--ui-primary); border-radius: 1rem; }
 .workout-heading { align-items: start; }

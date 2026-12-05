@@ -26,6 +26,7 @@ export interface ExercisePrescription {
   sets: number
   target: Target
   restSeconds: number
+  restAfterExerciseSeconds?: number
   notes?: string
   preferredZones?: { min: HeartRateZone; max: HeartRateZone }
 }

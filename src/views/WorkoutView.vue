@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
-import { useSetStopwatch } from '../composables/set-stopwatch'
+import { useSetCountdown } from '../composables/set-countdown'
 import { exerciseAt, formatSetResult, formatTarget, validateActualSet, type HistoryEntry } from '../domain/session'
 import { phaseNames } from './workout-labels'
 
@@ -12,14 +12,8 @@ const router = useRouter()
 const { state, saving, save, discard, restSeconds, controlRest, alertStatus } = useWorkout()
 const active = computed(() => state.value?.active)
 const wakeLockMessage = useScreenAwake(computed(() => !!active.value && !!state.value?.plan?.settings.keepScreenAwake))
-const { seconds: setSeconds, status: setTimerStatus, start: startSetTimer, pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer } = useSetStopwatch()
-
-function formatClock(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 const setTimerPrimary = {
-  idle: 'เริ่มจับเวลา', running: 'พักชั่วคราว', paused: 'จับต่อ', stopped: 'เริ่มจับใหม่',
+  idle: 'เริ่มจับเวลา', running: 'พักชั่วคราว', paused: 'จับต่อ', stopped: 'เริ่มจับใหม่', completed: 'เริ่มจับใหม่',
 }
 const restPrimary = {
   idle: 'เริ่มพัก', running: 'หยุดชั่วคราว', paused: 'ทำต่อ', completed: 'ไปเซ็ตถัดไป',
@@ -31,14 +25,29 @@ const position = computed(() => {
 })
 const current = computed(() => position.value && active.value && exerciseAt(active.value.snapshot, position.value))
 const stepHeading = ref<HTMLElement>()
+const repsInput = ref<HTMLInputElement>()
+const editingReps = ref(false)
 const reps = ref<number | ''>('')
 const duration = ref<number | ''>('')
 const zone = ref<number | ''>('')
 const validation = ref('')
 const stepKey = computed(() => JSON.stringify([active.value?.id, active.value?.step, position.value]))
+const targetReps = computed(() => {
+  const target = current.value?.target
+  return target && target.mode !== 'duration' ? target.reps : undefined
+})
+const targetSeconds = computed(() => {
+  const target = current.value?.target
+  return target && target.mode !== 'reps' ? target.durationSeconds : 0
+})
+const {
+  seconds: setSeconds, status: setTimerStatus, start: startSetTimer,
+  pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer,
+} = useSetCountdown(targetSeconds, (seconds) => { duration.value = seconds })
 
 watch(stepKey, () => {
   resetSetTimer()
+  editingReps.value = false
   reps.value = ''
   duration.value = ''
   zone.value = ''
@@ -56,10 +65,12 @@ function useSetTimerPrimary() {
   else startSetTimer()
 }
 
-function finishSetTimer() {
-  const seconds = stopSetTimer()
-  const mode = current.value?.target.mode
-  if (seconds > 0 && mode && mode !== 'reps') duration.value = seconds
+async function editReps() {
+  if (targetReps.value === undefined) return
+  reps.value = targetReps.value
+  editingReps.value = true
+  await nextTick()
+  repsInput.value?.focus()
 }
 
 async function record() {
@@ -67,8 +78,9 @@ async function record() {
   const exercise = current.value
   if (session?.step !== 'working' || !exercise) return
 
+  const repsToSave = editingReps.value ? reps.value : targetReps.value
   const actual = {
-    actualReps: exercise.target.mode === 'duration' || reps.value === '' ? undefined : reps.value,
+    actualReps: repsToSave === '' ? undefined : repsToSave,
     actualDurationSeconds: exercise.target.mode === 'reps' || duration.value === '' ? undefined : duration.value,
     heartRateZone: exercise.kind !== 'cardio' || zone.value === '' ? undefined : zone.value,
   }
@@ -121,12 +133,13 @@ async function cancel() {
       <h2 ref="stepHeading" tabindex="-1">{{ current.name }}</h2>
       <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
       <p class="workout-target">เป้าหมาย {{ formatTarget(current.target) }}</p>
-      <div class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
+      <div v-if="current.target.mode !== 'reps'" class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
         <p id="set-stopwatch-label">จับเวลาเซ็ต</p>
-        <p role="timer" aria-label="เวลาที่จับได้ในเซ็ตนี้">{{ formatClock(setSeconds) }}</p>
+        <p role="timer" aria-label="เวลาเซ็ตคงเหลือ">{{ setSeconds }} วินาที</p>
+        <p v-if="setTimerStatus === 'completed'" role="status">ครบเวลาเซ็ต</p>
         <div class="library-actions">
           <UButton type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
-          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="finishSetTimer">หยุดจับเวลา</UButton>
+          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="stopSetTimer">หยุดจับเวลา</UButton>
         </div>
       </div>
       <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
@@ -136,9 +149,15 @@ async function cancel() {
         <a :href="current.mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
       </p>
 
-      <template v-if="current.target.mode !== 'duration'">
-        <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
-        <input id="actual-reps" v-model.number="reps" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
+      <template v-if="targetReps !== undefined">
+        <div v-if="!editingReps" class="library-actions mb-3">
+          <span>จำนวนครั้งที่ทำจริง {{ targetReps }} ครั้ง</span>
+          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="editReps">แก้ไขจำนวนครั้ง</UButton>
+        </div>
+        <template v-else>
+          <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
+          <input id="actual-reps" ref="repsInput" v-model.number="reps" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
+        </template>
       </template>
       <template v-if="current.target.mode !== 'reps'">
         <label for="actual-duration">เวลาที่ทำจริง (วินาที)</label>
@@ -159,15 +178,15 @@ async function cancel() {
       </div>
     </form>
     <section v-else-if="active.step === 'rest' && current" class="empty-state workout-panel">
-      <h2 ref="stepHeading" tabindex="-1">พักระหว่างเซ็ต</h2>
+      <h2 ref="stepHeading" tabindex="-1">{{ active.restKind === 'exercise' ? 'พักก่อนท่าถัดไป' : 'พักระหว่างเซ็ต' }}</h2>
       <p>เวลาพักตามแผน {{ active.timer.durationMs / 1000 }} วินาที</p>
-      <p role="timer" aria-label="เวลาพักคงเหลือ" class="rest-clock">{{ formatClock(restSeconds) }}</p>
+      <p role="timer" aria-label="เวลาพักคงเหลือ" class="rest-clock">{{ restSeconds }} <small class="text-base">วินาที</small></p>
       <p v-if="active.timer.status === 'paused'">หยุดพักชั่วคราว</p>
       <p v-if="active.timer.status === 'completed'" role="status">ครบเวลาพัก</p>
       <p v-if="active.timer.status === 'completed' && alertStatus" role="status">{{ alertStatus }}</p>
       <p>ถัดไป {{ current.name }} · เซ็ตที่ {{ active.next.setNumber }} จาก {{ current.sets }}</p>
       <div class="workout-actions">
-        <UButton block type="button" :disabled="saving" @click="useRestPrimary">{{ restPrimary[active.timer.status] }}</UButton>
+        <UButton block type="button" :disabled="saving" @click="useRestPrimary">{{ active.timer.status === 'completed' && active.restKind === 'exercise' ? 'ไปท่าถัดไป' : restPrimary[active.timer.status] }}</UButton>
         <UButton color="neutral" variant="outline" v-if="active.timer.status !== 'idle'" type="button" :disabled="saving" @click="controlRest('reset')">รีเซ็ต</UButton>
         <UButton color="neutral" variant="outline" v-if="active.timer.status !== 'completed'" type="button" :disabled="saving" @click="skip">ข้ามพัก</UButton>
       </div>

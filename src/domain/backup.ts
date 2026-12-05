@@ -112,6 +112,9 @@ function parsePrescriptionFields(value: Record<string, unknown>, path: string) {
     target: parseTarget(value.target, `${path}.target`),
     restSeconds: integer(value.restSeconds, `${path}.restSeconds`, 0),
   }
+  if (value.restAfterExerciseSeconds !== undefined) {
+    fields.restAfterExerciseSeconds = integer(value.restAfterExerciseSeconds, `${path}.restAfterExerciseSeconds`, 0)
+  }
   if (value.preferredZones !== undefined) {
     const zonePath = `${path}.preferredZones`
     const zones = object(value.preferredZones, zonePath)

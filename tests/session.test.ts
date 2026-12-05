@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
 import { finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
 
+it('uses 60 seconds between sets and 90 before the next exercise across phases', () => {
+  const plan = createExamplePlan()
+  const template = plan.templates[0]!
+  const first = template.phases.main[0]!
+  Object.assign(first, { sets: 2, restSeconds: 60, restAfterExerciseSeconds: 90 })
+  template.phases.cooldown.push({ ...first, id: 'next-exercise', sets: 1 })
+  const session = startSession(plan, new Date('2026-12-02T02:00:00Z'), 'separate-rests')
+  const setOne = { phase: 'main', itemId: first.id, setNumber: 1 } as const
+  const setTwo = { ...setOne, setNumber: 2 }
+  const next = { phase: 'cooldown', itemId: 'next-exercise', setNumber: 1 } as const
+  const actual = { actualReps: 5 }
+
+  const betweenSets = logSet(session, setOne, actual)
+  expect(betweenSets).toMatchObject({ step: 'rest', restKind: 'set', next: setTwo, timer: { durationMs: 60_000 } })
+  const betweenExercises = logSet(skipRest(betweenSets, setTwo), setTwo, actual)
+  expect(betweenExercises).toMatchObject({ step: 'rest', restKind: 'exercise', next, timer: { durationMs: 90_000 } })
+  expect(logSet(skipRest(structuredClone(betweenExercises), next), next, actual)).toMatchObject({ step: 'readyToFinish' })
+  expect(skipExercise(session, setOne)).toMatchObject({ step: 'working', current: next })
+})
+
 const now = new Date('2026-11-29T17:00:00Z')
 const position = { phase: 'main', itemId: 'example-set', setNumber: 1 } as const
 

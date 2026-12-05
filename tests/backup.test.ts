@@ -32,6 +32,19 @@ function fullFile() {
 }
 
 describe('backup v1', () => {
+  it('preserves exercise rest in plans and snapshots and validates it on import', () => {
+    const plan = createExamplePlan()
+    const item = plan.templates[0]!.phases.main[0]!
+    item.restAfterExerciseSeconds = 90
+    const session = startSession(plan, now, 'exercise-rest')
+    const history = finishSession(session, later, 'endedEarly')
+    const parsed = restore(createBackup(plan, [history], later))
+    expect(parsed.plan.templates[0]!.phases.main[0]!.restAfterExerciseSeconds).toBe(90)
+    expect(parsed.history[0]!.snapshot.phases.main[0]!.restAfterExerciseSeconds).toBe(90)
+    item.restAfterExerciseSeconds = -1
+    expect(() => restore(file(plan))).toThrow('restAfterExerciseSeconds')
+  })
+
   it('round-trips plan, settings and completed, skipped and early history, including deleted sources', () => {
     const original = fullFile()
     const parsed = restore(original)

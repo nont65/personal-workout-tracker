@@ -1,8 +1,17 @@
 let audio: AudioContext | undefined
 
+export function supportsRestSound(): boolean {
+  return typeof window.AudioContext === 'function'
+}
+
+export function supportsRestVibration(): boolean {
+  // Desktop Chromium may expose vibrate() even without vibration hardware.
+  return /\bAndroid\b/i.test(navigator.userAgent) && typeof navigator.vibrate === 'function'
+}
+
 export async function prepareRestSound(): Promise<boolean> {
   try {
-    if (!('AudioContext' in window)) return false
+    if (!supportsRestSound()) return false
     audio ??= new AudioContext()
     if (audio.state !== 'running') await audio.resume()
     return audio.state === 'running'

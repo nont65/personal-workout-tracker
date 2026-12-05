@@ -47,7 +47,7 @@ interface SessionData {
 }
 
 type WorkingSession = SessionData & { step: 'working'; current: SetPosition }
-type RestingSession = SessionData & { step: 'rest'; next: SetPosition; timer: RestTimer }
+type RestingSession = SessionData & { step: 'rest'; next: SetPosition; timer: RestTimer; restKind?: 'set' | 'exercise' }
 type ReadySession = SessionData & { step: 'readyToFinish' }
 export type ActiveSession = WorkingSession | RestingSession | ReadySession
 
@@ -93,6 +93,7 @@ export function startSession(plan: PlanData, now: Date, id: Id): ActiveSession {
         sets: item.sets,
         target: { ...item.target },
         restSeconds: item.restSeconds,
+        restAfterExerciseSeconds: item.restAfterExerciseSeconds,
         preferredZones: item.preferredZones && { ...item.preferredZones },
       })
       current ??= { phase, itemId: item.id, setNumber: 1 }
@@ -143,13 +144,19 @@ function requireWorking(session: ActiveSession, position: SetPosition): asserts 
   }
 }
 
-function afterExercise(data: SessionData, position: SetPosition): ActiveSession {
+function beforeSet(data: SessionData, next: SetPosition, seconds: number, restKind: 'set' | 'exercise'): ActiveSession {
+  return seconds > 0
+    ? { ...data, step: 'rest', next, restKind, timer: { status: 'idle', durationMs: seconds * 1000 } }
+    : { ...data, step: 'working', current: next }
+}
+
+function afterExercise(data: SessionData, position: SetPosition, restSeconds = 0): ActiveSession {
   const remainingPhases = phases.slice(phases.indexOf(position.phase))
   for (const phase of remainingPhases) {
     const items = data.snapshot.phases[phase]
     const index = phase === position.phase ? items.findIndex((item) => item.itemId === position.itemId) + 1 : 0
     const next = items[index]
-    if (next) return { ...data, step: 'working', current: { phase, itemId: next.itemId, setNumber: 1 } }
+    if (next) return beforeSet(data, { phase, itemId: next.itemId, setNumber: 1 }, restSeconds, 'exercise')
   }
   return { ...data, step: 'readyToFinish' }
 }
@@ -169,12 +176,10 @@ export function logSet(session: ActiveSession, position: SetPosition, actual: Ac
     ...(actualDurationSeconds === undefined ? {} : { actualDurationSeconds }),
     ...(heartRateZone === undefined ? {} : { heartRateZone: heartRateZone as HeartRateZone }),
   }]
-  if (current.setNumber === item.sets) return afterExercise(data, current)
+  if (current.setNumber === item.sets) return afterExercise(data, current, item.restAfterExerciseSeconds)
 
   const next = { ...current, setNumber: current.setNumber + 1 }
-  return item.restSeconds > 0
-    ? { ...data, step: 'rest', next, timer: { status: 'idle', durationMs: item.restSeconds * 1000 } }
-    : { ...data, step: 'working', current: next }
+  return beforeSet(data, next, item.restSeconds, 'set')
 }
 
 export function skipExercise(session: ActiveSession, position: SetPosition): ActiveSession {
@@ -193,7 +198,7 @@ export function skipRest(session: ActiveSession, position: SetPosition): ActiveS
   if (session.step !== 'rest' || !samePosition(session.next, position)) {
     throw new SessionError('ช่วงพักนี้เปลี่ยนแล้ว กรุณาตรวจความคืบหน้าล่าสุด')
   }
-  const { step, timer, next, ...data } = session
+  const { step, timer, next, restKind, ...data } = session
   return { ...data, step: 'working', current: next }
 }
 

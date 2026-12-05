@@ -88,7 +88,8 @@ async function submit() {
           </label>
           <label v-if="item.target.mode !== 'duration'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
           <label v-if="item.target.mode !== 'reps'">เวลา (วินาที) <input v-model.number="item.target.durationSeconds" type="number" min="1" step="1" required></label>
-          <label>เวลาพัก (วินาที) <input v-model.number="item.restSeconds" type="number" min="0" step="1" required></label>
+          <label>พักระหว่างเซ็ต (วินาที) <input v-model.number="item.restSeconds" type="number" min="0" step="1" required></label>
+          <label>พักก่อนท่าถัดไป (วินาที) <input :value="item.restAfterExerciseSeconds ?? 0" type="number" min="0" step="1" required @input="item.restAfterExerciseSeconds = ($event.target as HTMLInputElement).valueAsNumber"></label>
           <label class="template-notes">หมายเหตุ <UTextarea v-model="item.notes" class="field-control" /></label>
         </div>
         <template v-if="exerciseFor(item)?.kind === 'cardio' || item.preferredZones">

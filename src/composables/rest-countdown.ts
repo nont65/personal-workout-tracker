@@ -3,7 +3,7 @@ import { useRoute } from 'vue-router'
 import { changeRestTimer, remainingRestMs, type RestTimer, type TimerAction } from '../domain/rest-timer'
 import type { ActiveSession } from '../domain/session'
 import type { WorkoutCommand, WorkoutState } from '../storage/database'
-import { playRestSound, prepareRestSound, vibrateRestAlert } from './rest-alerts'
+import { playRestSound, prepareRestSound, supportsRestSound, supportsRestVibration, vibrateRestAlert } from './rest-alerts'
 
 type Rest = Extract<ActiveSession, { step: 'rest' }>
 
@@ -41,8 +41,8 @@ export function useRestCountdown(
 
     const settings = state.value?.plan?.settings
     const unavailable = []
-    if (settings?.soundEnabled && !playRestSound()) unavailable.push('เสียง')
-    if (settings?.vibrationEnabled && !vibrateRestAlert()) unavailable.push('การสั่น')
+    if (settings?.soundEnabled && supportsRestSound() && !playRestSound()) unavailable.push('เสียง')
+    if (settings?.vibrationEnabled && supportsRestVibration() && !vibrateRestAlert()) unavailable.push('การสั่น')
     if (unavailable.length) alertStatus.value = `${unavailable.join('และ')}ไม่พร้อม ใช้สถานะบนหน้าจอได้ค่ะ`
   }
 

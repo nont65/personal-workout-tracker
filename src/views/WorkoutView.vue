@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
+import { useSetStopwatch } from '../composables/set-stopwatch'
 import { exerciseAt, formatSetResult, formatTarget, validateActualSet, type HistoryEntry } from '../domain/session'
 import { phaseNames } from './workout-labels'
 
@@ -11,10 +12,15 @@ const router = useRouter()
 const { state, saving, save, discard, restSeconds, controlRest, alertStatus } = useWorkout()
 const active = computed(() => state.value?.active)
 const wakeLockMessage = useScreenAwake(computed(() => !!active.value && !!state.value?.plan?.settings.keepScreenAwake))
-const clock = computed(() => {
-  const seconds = restSeconds.value
+const { seconds: setSeconds, status: setTimerStatus, start: startSetTimer, pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer } = useSetStopwatch()
+
+function formatClock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-})
+}
+
+const setTimerPrimary = {
+  idle: 'เริ่มจับเวลา', running: 'พักชั่วคราว', paused: 'จับต่อ', stopped: 'เริ่มจับใหม่',
+}
 const restPrimary = {
   idle: 'เริ่มพัก', running: 'หยุดชั่วคราว', paused: 'ทำต่อ', completed: 'ไปเซ็ตถัดไป',
 }
@@ -32,6 +38,7 @@ const validation = ref('')
 const stepKey = computed(() => JSON.stringify([active.value?.id, active.value?.step, position.value]))
 
 watch(stepKey, () => {
+  resetSetTimer()
   reps.value = ''
   duration.value = ''
   zone.value = ''
@@ -43,6 +50,17 @@ onBeforeRouteLeave(() => {
   if (saving.value) return false
   return !active.value || window.confirm('กลับออกจากหน้าออกกำลังกายหรือไม่ ทำต่อได้จากความคืบหน้าที่บันทึกไว้')
 })
+
+function useSetTimerPrimary() {
+  if (setTimerStatus.value === 'running') pauseSetTimer()
+  else startSetTimer()
+}
+
+function finishSetTimer() {
+  const seconds = stopSetTimer()
+  const mode = current.value?.target.mode
+  if (seconds > 0 && mode && mode !== 'reps') duration.value = seconds
+}
 
 async function record() {
   const session = active.value
@@ -103,6 +121,14 @@ async function cancel() {
       <h2 ref="stepHeading" tabindex="-1">{{ current.name }}</h2>
       <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
       <p class="workout-target">เป้าหมาย {{ formatTarget(current.target) }}</p>
+      <div class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
+        <p id="set-stopwatch-label">จับเวลาเซ็ต</p>
+        <p role="timer" aria-label="เวลาที่จับได้ในเซ็ตนี้">{{ formatClock(setSeconds) }}</p>
+        <div class="library-actions">
+          <UButton type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
+          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="finishSetTimer">หยุดจับเวลา</UButton>
+        </div>
+      </div>
       <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
       <p v-if="current.exerciseNotes" class="workout-copy">{{ current.exerciseNotes }}</p>
       <p v-if="current.prescriptionNotes" class="workout-copy">{{ current.prescriptionNotes }}</p>
@@ -135,7 +161,7 @@ async function cancel() {
     <section v-else-if="active.step === 'rest' && current" class="empty-state workout-panel">
       <h2 ref="stepHeading" tabindex="-1">พักระหว่างเซ็ต</h2>
       <p>เวลาพักตามแผน {{ active.timer.durationMs / 1000 }} วินาที</p>
-      <p role="timer" aria-label="เวลาพักคงเหลือ" class="rest-clock">{{ clock }}</p>
+      <p role="timer" aria-label="เวลาพักคงเหลือ" class="rest-clock">{{ formatClock(restSeconds) }}</p>
       <p v-if="active.timer.status === 'paused'">หยุดพักชั่วคราว</p>
       <p v-if="active.timer.status === 'completed'" role="status">ครบเวลาพัก</p>
       <p v-if="active.timer.status === 'completed' && alertStatus" role="status">{{ alertStatus }}</p>

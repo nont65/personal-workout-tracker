@@ -3,7 +3,7 @@ import USwitch from '@nuxt/ui/components/Switch.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref } from 'vue'
 import { useFormDraft } from '../composables/form-draft'
-import { playRestSound, prepareRestSound } from '../composables/rest-alerts'
+import { playRestSound, prepareRestSound, supportsRestSound, supportsRestVibration } from '../composables/rest-alerts'
 import { useWorkout } from '../composables/workout'
 import { PLAN_TIME_ZONE } from '../domain/local-date'
 import BackupPanel from './BackupPanel.vue'
@@ -19,8 +19,8 @@ const { draft, conflict, markSaved, payload, useLatest } = useFormDraft(
   () => saved.value,
   () => ({ keepScreenAwake: false, soundEnabled: false, vibrationEnabled: false }),
 )
-const soundSupported = typeof window.AudioContext === 'function'
-const vibrationSupported = typeof navigator.vibrate === 'function'
+const soundSupported = supportsRestSound()
+const vibrationSupported = supportsRestVibration()
 const wakeLockSupported = !!navigator.wakeLock
 const status = ref('')
 
@@ -53,14 +53,17 @@ async function testSound() {
       การตั้งค่าเปลี่ยนในอีกแท็บ
       <UButton color="neutral" variant="outline" type="button" @click="useLatest">โหลดการตั้งค่าล่าสุด</UButton>
     </div>
-    <USwitch v-model="draft.keepScreenAwake" label="ค้างหน้าจอขณะออกกำลังกาย" class="preference" />
-    <p v-if="!wakeLockSupported">เบราว์เซอร์นี้ไม่รองรับการค้างหน้าจอ</p>
-    <USwitch v-model="draft.soundEnabled" label="เล่นเสียงเมื่อครบเวลาพัก" class="preference" />
-    <p v-if="!soundSupported">เบราว์เซอร์นี้ไม่รองรับเสียงแจ้งเตือน</p>
-    <UButton color="neutral" variant="outline" type="button" :disabled="!soundSupported" @click="testSound">ทดลองเสียง</UButton>
-    <USwitch v-model="draft.vibrationEnabled" label="สั่นเมื่อครบเวลาพัก" class="preference" />
-    <p v-if="!vibrationSupported">เบราว์เซอร์นี้ไม่รองรับการสั่น</p>
-    <UButton type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
+    <section class="empty-state preferences">
+      <h2>ระหว่างฝึก</h2>
+      <USwitch v-model="draft.keepScreenAwake" label="ค้างหน้าจอขณะออกกำลังกาย" class="preference" />
+      <p v-if="!wakeLockSupported">เบราว์เซอร์นี้ไม่รองรับการค้างหน้าจอ</p>
+      <template v-if="soundSupported">
+        <USwitch v-model="draft.soundEnabled" label="เล่นเสียงเมื่อครบเวลาพัก" class="preference" />
+        <UButton color="neutral" variant="outline" type="button" @click="testSound">ทดลองเสียง</UButton>
+      </template>
+      <USwitch v-if="vibrationSupported" v-model="draft.vibrationEnabled" label="สั่นเมื่อครบเวลาพัก" class="preference" />
+      <UButton block type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
+    </section>
   </form>
   <p v-if="status" role="status">{{ status }}</p>
   <BackupPanel @restored="refreshSettings" />

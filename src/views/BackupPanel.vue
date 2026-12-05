@@ -96,14 +96,14 @@ async function restore() {
   <section class="empty-state backup-panel" aria-labelledby="backup-heading">
     <h2 id="backup-heading">สำรองและกู้คืนข้อมูล</h2>
     <p>ไฟล์ JSON มีแผน คลัง การตั้งค่า และประวัติที่บันทึกเสร็จแล้ว</p>
-    <UButton color="neutral" variant="outline" type="button" :disabled="exporting" @click="download">ส่งออกไฟล์สำรอง</UButton>
-    <label class="backup-file">เลือกไฟล์สำรอง JSON
+    <UButton block class="backup-action" color="neutral" variant="outline" icon="i-lucide-download" type="button" :disabled="exporting" @click="download">ส่งออกไฟล์สำรอง</UButton>
+    <label class="backup-file">กู้คืนจากไฟล์สำรอง JSON
       <input type="file" accept=".json,application/json" :disabled="reading || saving" @change="selectFile">
     </label>
     <p v-if="reading" role="status">กำลังตรวจไฟล์สำรอง…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="status" role="status">{{ status }}</p>
-    <div v-if="preview" aria-labelledby="backup-preview-heading">
+    <section v-if="preview" class="backup-preview" aria-labelledby="backup-preview-heading">
       <h3 id="backup-preview-heading">ตรวจข้อมูลก่อนกู้คืน</h3>
       <p class="backup-filename">{{ preview.fileName }}</p>
       <p>ส่งออกเมื่อ <time :datetime="preview.backup.exportedAt">{{ formatTime.format(new Date(preview.backup.exportedAt)) }}</time></p>
@@ -121,6 +121,6 @@ async function restore() {
         <UButton color="error" type="button" :disabled="saving || !!state?.active" @click="restore">กู้คืนและแทนที่ข้อมูล</UButton>
         <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="cancelPreview">ยกเลิกการกู้คืน</UButton>
       </div>
-    </div>
+    </section>
   </section>
 </template>

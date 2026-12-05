@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
-import { finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
+import { exerciseProgress, finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
+
+it('uses 60 seconds between sets and 90 before the next exercise across phases', () => {
+  const plan = createExamplePlan()
+  const template = plan.templates[0]!
+  const first = template.phases.main[0]!
+  Object.assign(first, { sets: 2, restSeconds: 60, restAfterExerciseSeconds: 90 })
+  template.phases.cooldown.push({ ...first, id: 'next-exercise', sets: 1 })
+  const session = startSession(plan, new Date('2026-12-02T02:00:00Z'), 'separate-rests')
+  const setOne = { phase: 'main', itemId: first.id, setNumber: 1 } as const
+  const setTwo = { ...setOne, setNumber: 2 }
+  const next = { phase: 'cooldown', itemId: 'next-exercise', setNumber: 1 } as const
+  const actual = { actualReps: 5 }
+
+  const betweenSets = logSet(session, setOne, actual)
+  expect(betweenSets).toMatchObject({ step: 'rest', restKind: 'set', next: setTwo, timer: { durationMs: 60_000 } })
+  const betweenExercises = logSet(skipRest(betweenSets, setTwo), setTwo, actual)
+  expect(betweenExercises).toMatchObject({ step: 'rest', restKind: 'exercise', next, timer: { durationMs: 90_000 } })
+  expect(logSet(skipRest(structuredClone(betweenExercises), next), next, actual)).toMatchObject({ step: 'readyToFinish' })
+  expect(skipExercise(session, setOne)).toMatchObject({ step: 'working', current: next })
+})
 
 const now = new Date('2026-11-29T17:00:00Z')
 const position = { phase: 'main', itemId: 'example-set', setNumber: 1 } as const
@@ -89,7 +109,8 @@ const cooldown = { phase: 'cooldown', itemId: 'cooldown-set', setNumber: 1 } as 
 it('traverses exercises and phases, inserting rest only between sets of the same exercise', () => {
   const started = startSession(guidedPlan(), now, 'guided')
   expect(started).toMatchObject({ step: 'working', current: warmup })
-  const main = logSet(started, warmup, { actualReps: 4, actualDurationSeconds: 20 })
+  expect(started.snapshot.phases.warmup[0]?.target).toEqual({ mode: 'duration', durationSeconds: 15 })
+  const main = logSet(started, warmup, { actualDurationSeconds: 20 })
   expect(main).toMatchObject({ step: 'working', current: position })
   const rest = logSet(main, position, { actualReps: 7 })
   const setTwo = { ...position, setNumber: 2 }
@@ -102,7 +123,7 @@ it('traverses exercises and phases, inserting rest only between sets of the same
   const nextExercise = skipExercise(working, setTwo)
   expect(nextExercise).toMatchObject({ step: 'working', current: cardio })
   expect(nextExercise.results).toEqual([
-    { ...warmup, status: 'done', actualReps: 4, actualDurationSeconds: 20 },
+    { ...warmup, status: 'done', actualDurationSeconds: 20 },
     { ...position, status: 'done', actualReps: 7 },
     { ...setTwo, status: 'skipped' },
     { ...setTwo, setNumber: 3, status: 'skipped' },
@@ -118,8 +139,8 @@ it('traverses exercises and phases, inserting rest only between sets of the same
 
 it('validates mode-specific fields and zones, and accepts a blank zone for cardio', () => {
   const started = startSession(guidedPlan(), now, 'guided')
-  expect(() => logSet(started, warmup, { actualReps: 1 })).toThrow('เวลา')
-  expect(() => logSet(started, warmup, { actualReps: 1, actualDurationSeconds: 1, heartRateZone: 2 })).toThrow('คาร์ดิโอ')
+  expect(() => logSet(started, warmup, {})).toThrow('เวลา')
+  expect(() => logSet(started, warmup, { actualDurationSeconds: 1, heartRateZone: 2 })).toThrow('คาร์ดิโอ')
   const main = skipExercise(started, warmup)
   expect(() => logSet(main, position, { actualReps: 1, actualDurationSeconds: 1 })).toThrow('เวลา')
   const cardioStep = skipExercise(main, position)
@@ -146,4 +167,20 @@ it('can complete a workout after explicitly skipping every exercise', () => {
   while (session.step === 'working') session = skipExercise(session, session.current)
   expect(session.step).toBe('readyToFinish')
   expect(finishSession(session, now).results.map(({ status }) => status)).toEqual(Array(7).fill('skipped'))
+})
+
+it('counts snapshot exercises only when their last set is saved or skipped', () => {
+  const plan = createExamplePlan()
+  const first = plan.templates[0]!.phases.main[0]!
+  first.sets = 3
+  plan.templates[0]!.phases.main.push({ ...first, id: 'same-exercise-again', sets: 1 })
+  const initial = startSession(plan, now, 'exercise-progress')
+  const partial = logSet(initial, position, { actualReps: 5 })
+
+  expect(exerciseProgress(partial)).toEqual({ total: 2, completed: 0, skipped: 0, partial: 1, handled: 0 })
+  const restored = structuredClone(partial)
+  const skipped = skipExercise(restored, { ...position, setNumber: 2 })
+  expect(exerciseProgress(skipped)).toEqual({ total: 2, completed: 0, skipped: 1, partial: 0, handled: 1 })
+  const completed = logSet(skipped, { ...position, itemId: 'same-exercise-again' }, { actualReps: 5 })
+  expect(exerciseProgress(completed)).toEqual({ total: 2, completed: 1, skipped: 1, partial: 0, handled: 2 })
 })

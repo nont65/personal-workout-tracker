@@ -20,7 +20,7 @@ function fullFile() {
   plan.overrides.push({ date: '2026-12-02', assignment: { kind: 'rest' } })
   const active = startSession(plan, now, 'completed')
   const warmup = logSet(active, { phase: 'warmup', itemId: 'elliptical-warmup', setNumber: 1 }, {
-    actualReps: 9, actualDurationSeconds: 25,
+    actualDurationSeconds: 25,
   })
   const main = logSet(warmup, { phase: 'main', itemId: 'elliptical-main', setNumber: 1 }, {
     actualDurationSeconds: 110, heartRateZone: 3,
@@ -32,6 +32,29 @@ function fullFile() {
 }
 
 describe('backup v1', () => {
+  it('round-trips an activity without a time target and keeps its actual duration', () => {
+    const plan = createExamplePlan()
+    plan.templates[0]!.phases.main[0]!.target = { mode: 'duration' }
+    const session = startSession(plan, now, 'untimed-target')
+    const entry = finishSession(logSet(session, repsPosition, { actualDurationSeconds: 135 }), later)
+    const parsed = restore(createBackup(plan, [entry], later))
+    expect(parsed.plan.templates[0]?.phases.main[0]?.target).toEqual({ mode: 'duration' })
+    expect(parsed.history[0]?.results[0]).toMatchObject({ actualDurationSeconds: 135 })
+  })
+
+  it('preserves exercise rest in plans and snapshots and validates it on import', () => {
+    const plan = createExamplePlan()
+    const item = plan.templates[0]!.phases.main[0]!
+    item.restAfterExerciseSeconds = 90
+    const session = startSession(plan, now, 'exercise-rest')
+    const history = finishSession(session, later, 'endedEarly')
+    const parsed = restore(createBackup(plan, [history], later))
+    expect(parsed.plan.templates[0]!.phases.main[0]!.restAfterExerciseSeconds).toBe(90)
+    expect(parsed.history[0]!.snapshot.phases.main[0]!.restAfterExerciseSeconds).toBe(90)
+    item.restAfterExerciseSeconds = -1
+    expect(() => restore(file(plan))).toThrow('restAfterExerciseSeconds')
+  })
+
   it('round-trips plan, settings and completed, skipped and early history, including deleted sources', () => {
     const original = fullFile()
     const parsed = restore(original)
@@ -41,6 +64,16 @@ describe('backup v1', () => {
     expect(parsed.plan.templates.some(({ id }) => id === 'example-workout')).toBe(false)
     expect(parsed.history[2]?.results).toEqual([])
     expect(restore({ ...original, active: { id: 'not-part-of-backup' } })).not.toHaveProperty('active')
+  })
+
+  it('retains both values when reading history recorded by an older version', () => {
+    const backup = fullFile()
+    const previous = backup.history[0]!
+    previous.snapshot.phases.warmup[0]!.target = { mode: 'both', reps: 10, durationSeconds: 30 }
+    const result = previous.results[0]!
+    if (result.status !== 'done') throw new Error('Expected a completed set')
+    result.actualReps = 9
+    expect(restore(backup).history[0]?.results[0]).toMatchObject({ actualReps: 9, actualDurationSeconds: 25 })
   })
 
   it('exports an empty plan in the same schema and normalizes UTC precision for ordering', () => {

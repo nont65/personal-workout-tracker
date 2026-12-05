@@ -16,7 +16,7 @@ function starterTemplate(
   return {
     id, name, archived: false,
     phases: {
-      warmup: [prescription('warmup', { exerciseId: 'shoulder-circles', target: { mode: 'both', reps: 10, durationSeconds: 30 } })],
+      warmup: [prescription('warmup', { exerciseId: 'shoulder-circles', target: { mode: 'duration', durationSeconds: 30 } })],
       main: [prescription('main', main)],
       cooldown: [prescription('cooldown', cooldown)],
     },
@@ -40,7 +40,7 @@ export function createStarterPlan(effectiveFrom: LocalDate): PlanData {
   const recovery = starterTemplate('active-recovery', 'Active Recovery', {
     exerciseId: 'walk-in-place', target: { mode: 'duration', durationSeconds: 60 },
   }, {
-    exerciseId: 'slow-breathing', target: { mode: 'both', reps: 5, durationSeconds: 30 },
+    exerciseId: 'slow-breathing', target: { mode: 'duration', durationSeconds: 30 },
   })
 
   const assign = (template: WorkoutTemplate): DayAssignment => ({ kind: 'template', templateId: template.id })

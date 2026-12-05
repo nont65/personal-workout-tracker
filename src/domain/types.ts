@@ -8,8 +8,12 @@ export type ExerciseKind = 'movement' | 'cardio'
 
 export type Target =
   | { mode: 'reps'; reps: number }
-  | { mode: 'duration'; durationSeconds: number }
-  | { mode: 'both'; reps: number; durationSeconds: number }
+  | { mode: 'duration'; durationSeconds?: number }
+  | { mode: 'both'; reps: number; durationSeconds?: number }
+
+export function singleTarget(target: Target): Exclude<Target, { mode: 'both' }> {
+  return target.mode === 'both' ? { mode: 'duration', durationSeconds: target.durationSeconds } : target
+}
 
 export interface ExerciseDefinition {
   id: Id
@@ -26,6 +30,7 @@ export interface ExercisePrescription {
   sets: number
   target: Target
   restSeconds: number
+  restAfterExerciseSeconds?: number
   notes?: string
   preferredZones?: { min: HeartRateZone; max: HeartRateZone }
 }

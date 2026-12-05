@@ -1,28 +1,47 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, ref, watch } from 'vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
-import { useSetStopwatch } from '../composables/set-stopwatch'
-import { exerciseAt, formatSetResult, formatTarget, validateActualSet, type HistoryEntry } from '../domain/session'
+import { useSetTimer } from '../composables/set-timer'
+import { exerciseAt, exerciseProgress, validateActualSet, type HistoryEntry } from '../domain/session'
+import ExerciseProgress from './ExerciseProgress.vue'
 import { phaseNames } from './workout-labels'
 
+const SessionMenu = defineAsyncComponent(() => import('./SessionMenu.vue'))
 const router = useRouter()
 const { state, saving, save, discard, restSeconds, controlRest, alertStatus } = useWorkout()
 const active = computed(() => state.value?.active)
+const encouragements = [
+  'วันนี้คุณให้เวลากับตัวเองแล้ว',
+  'ค่อย ๆ สร้างความแข็งแรงไปทีละวัน',
+  'ทุกครั้งที่กลับมาฝึกคือความก้าวหน้า',
+  'ให้เครดิตตัวเองกับสิ่งที่ทำได้วันนี้',
+  'ทำเท่าที่ไหวก็นับว่าได้ดูแลตัวเอง',
+  'ขอบคุณตัวเองที่มาออกกำลังกายวันนี้',
+  'ภูมิใจกับความตั้งใจของตัวเองได้เลย',
+  'ก้าวเล็ก ๆ วันนี้ก็มีความหมาย',
+  'วันนี้ทุ่มเทแล้ว พักได้อย่างสบายใจ',
+  'ดีใจที่คุณกลับมาดูแลตัวเองอีกครั้ง',
+]
+const summary = computed(() => {
+  const session = active.value
+  if (session?.step !== 'readyToFinish') return
+  // Pick from the random session ID so revisiting the same workout keeps its message.
+  const hash = [...session.id].reduce((value, character) => (Math.imul(value, 31) + character.charCodeAt(0)) >>> 0, 0)
+  return { ...exerciseProgress(session), message: encouragements[hash % encouragements.length] }
+})
 const wakeLockMessage = useScreenAwake(computed(() => !!active.value && !!state.value?.plan?.settings.keepScreenAwake))
-const { seconds: setSeconds, status: setTimerStatus, start: startSetTimer, pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer } = useSetStopwatch()
-
-function formatClock(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 const setTimerPrimary = {
-  idle: 'เริ่มจับเวลา', running: 'พักชั่วคราว', paused: 'จับต่อ', stopped: 'เริ่มจับใหม่',
+  idle: 'เริ่มจับเวลา', running: 'พักชั่วคราว', paused: 'จับต่อ', stopped: 'เริ่มจับใหม่', completed: 'เริ่มจับใหม่',
 }
 const restPrimary = {
   idle: 'เริ่มพัก', running: 'หยุดชั่วคราว', paused: 'ทำต่อ', completed: 'ไปเซ็ตถัดไป',
+}
+const restIcons = {
+  idle: 'i-lucide-play', running: 'i-lucide-pause', paused: 'i-lucide-play', completed: 'i-lucide-arrow-right',
 }
 const position = computed(() => {
   const session = active.value
@@ -31,20 +50,38 @@ const position = computed(() => {
 })
 const current = computed(() => position.value && active.value && exerciseAt(active.value.snapshot, position.value))
 const stepHeading = ref<HTMLElement>()
+const help = ref<HTMLDialogElement>()
 const reps = ref<number | ''>('')
-const duration = ref<number | ''>('')
+const recordedSeconds = ref<number>()
 const zone = ref<number | ''>('')
 const validation = ref('')
 const stepKey = computed(() => JSON.stringify([active.value?.id, active.value?.step, position.value]))
+const targetReps = computed(() => {
+  const target = current.value?.target
+  return target && target.mode !== 'duration' ? target.reps : undefined
+})
+const hasHelp = computed(() => !!current.value && !!(current.value.instructions || current.value.exerciseNotes || current.value.prescriptionNotes || /^https:/i.test(current.value.mediaUrl ?? '')))
+const targetSeconds = computed(() => {
+  const target = current.value?.target
+  return target && target.mode !== 'reps' ? (target.durationSeconds ?? 0) : 0
+})
+const {
+  seconds: setSeconds, status: setTimerStatus, start: startSetTimer,
+  pause: pauseSetTimer, stop: stopSetTimer, reset: resetSetTimer,
+} = useSetTimer(targetSeconds, (seconds) => {
+  recordedSeconds.value = seconds
+  validation.value = ''
+})
 
 watch(stepKey, () => {
   resetSetTimer()
-  reps.value = ''
-  duration.value = ''
+  help.value?.close()
+  reps.value = targetReps.value ?? ''
+  recordedSeconds.value = undefined
   zone.value = ''
   validation.value = ''
   stepHeading.value?.focus()
-}, { flush: 'post' })
+}, { flush: 'post', immediate: true })
 
 onBeforeRouteLeave(() => {
   if (saving.value) return false
@@ -52,24 +89,48 @@ onBeforeRouteLeave(() => {
 })
 
 function useSetTimerPrimary() {
-  if (setTimerStatus.value === 'running') pauseSetTimer()
-  else startSetTimer()
+  if (setTimerStatus.value === 'running') {
+    pauseSetTimer()
+    return
+  }
+  if (setTimerStatus.value !== 'paused') {
+    recordedSeconds.value = undefined
+    validation.value = ''
+  }
+  startSetTimer()
 }
 
-function finishSetTimer() {
+function stopSet() {
   const seconds = stopSetTimer()
-  const mode = current.value?.target.mode
-  if (seconds > 0 && mode && mode !== 'reps') duration.value = seconds
+  if (seconds !== undefined) void nextTick(() => document.getElementById('save-set')?.focus())
+  if (seconds === undefined && setTimerStatus.value !== 'completed') {
+    validation.value = 'จับเวลาอย่างน้อย 1 วินาทีก่อนบันทึก'
+  }
+}
+
+function adjustReps(delta: number) {
+  const value = reps.value
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    reps.value = targetReps.value ?? ''
+    return
+  }
+  reps.value = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, value + delta))
 }
 
 async function record() {
   const session = active.value
   const exercise = current.value
   if (session?.step !== 'working' || !exercise) return
+  if (exercise.target.mode !== 'reps' && recordedSeconds.value === undefined) {
+    validation.value = targetSeconds.value > 0
+      ? 'จับเวลาให้ครบ หรือกดหยุดหลังจับเวลาอย่างน้อย 1 วินาที'
+      : 'กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง'
+    return
+  }
 
   const actual = {
-    actualReps: exercise.target.mode === 'duration' || reps.value === '' ? undefined : reps.value,
-    actualDurationSeconds: exercise.target.mode === 'reps' || duration.value === '' ? undefined : duration.value,
+    actualReps: reps.value === '' ? undefined : reps.value,
+    actualDurationSeconds: exercise.target.mode === 'reps' ? undefined : recordedSeconds.value,
     heartRateZone: exercise.kind !== 'cardio' || zone.value === '' ? undefined : zone.value,
   }
   validation.value = validateActualSet(exercise, actual) ?? ''
@@ -101,7 +162,7 @@ async function finish(outcome: HistoryEntry['outcome']) {
   if (!session) return
   if (outcome === 'endedEarly' && !window.confirm('จบก่อนกำหนดและเก็บเฉพาะผลที่บันทึกไว้หรือไม่')) return
   if (await save({ kind: 'finish', id: session.id, now: new Date(), outcome })) {
-    await router.push({ name: 'history' })
+    await router.push({ name: 'history', query: { session: session.id } })
   }
 }
 
@@ -111,39 +172,41 @@ async function cancel() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'today' }">กลับหน้าวันนี้</RouterLink>
+  <div class="ui-row">
+    <UButton :to="{ name: 'today' }" variant="ghost" icon="i-lucide-arrow-left">วันนี้</UButton>
+    <SessionMenu v-if="active" :can-finish-early="active.step !== 'readyToFinish'" :disabled="saving"
+      @finish-early="finish('endedEarly')" @cancel="cancel" />
+  </div>
   <h1>ออกกำลังกาย</h1>
   <template v-if="active">
     <p>{{ active.snapshot.templateName }}</p>
+    <ExerciseProgress v-if="active.step !== 'readyToFinish'" :session="active" />
     <p v-if="wakeLockMessage" role="status">{{ wakeLockMessage }}</p>
     <form v-if="active.step === 'working' && current" class="empty-state workout-panel" novalidate @submit.prevent="record">
-      <p class="eyebrow">{{ phaseNames[active.current.phase] }}</p>
-      <h2 ref="stepHeading" tabindex="-1">{{ current.name }}</h2>
-      <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
-      <p class="workout-target">เป้าหมาย {{ formatTarget(current.target) }}</p>
-      <div class="set-stopwatch" role="group" aria-labelledby="set-stopwatch-label">
-        <p id="set-stopwatch-label">จับเวลาเซ็ต</p>
-        <p role="timer" aria-label="เวลาที่จับได้ในเซ็ตนี้">{{ formatClock(setSeconds) }}</p>
-        <div class="library-actions">
-          <UButton type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
-          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="finishSetTimer">หยุดจับเวลา</UButton>
+      <div class="ui-row workout-heading">
+        <div>
+          <p class="eyebrow">{{ phaseNames[active.current.phase] }}</p>
+          <h2 ref="stepHeading" tabindex="-1">{{ current.name }}</h2>
+          <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
         </div>
+        <UButton v-if="hasHelp" type="button" variant="outline" icon="i-lucide-info" class="size-11 justify-center p-0"
+          aria-label="วิธีทำท่านี้" aria-haspopup="dialog" @click="help?.showModal()" />
       </div>
-      <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
-      <p v-if="current.exerciseNotes" class="workout-copy">{{ current.exerciseNotes }}</p>
-      <p v-if="current.prescriptionNotes" class="workout-copy">{{ current.prescriptionNotes }}</p>
-      <p v-if="current.mediaUrl && /^https:/i.test(current.mediaUrl)">
-        <a :href="current.mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
-      </p>
-
-      <template v-if="current.target.mode !== 'duration'">
+      <div v-if="targetSeconds > 0" class="workout-readout">
+        <p id="set-stopwatch-label">{{ recordedSeconds !== undefined ? 'เวลาที่ทำจริง' : setTimerStatus === 'idle' ? 'พร้อมจับเวลา' : setTimerStatus === 'paused' ? 'พักชั่วคราว' : 'เวลาที่เหลือ' }}</p>
+        <p class="workout-number" :role="recordedSeconds === undefined ? 'timer' : 'status'" aria-labelledby="set-stopwatch-label">{{ recordedSeconds ?? setSeconds }}</p>
+        <p>วินาที</p>
+      </div>
+      <div v-else-if="targetReps !== undefined" class="workout-readout">
         <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
-        <input id="actual-reps" v-model.number="reps" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
-      </template>
-      <template v-if="current.target.mode !== 'reps'">
-        <label for="actual-duration">เวลาที่ทำจริง (วินาที)</label>
-        <input id="actual-duration" v-model.number="duration" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
-      </template>
+        <div class="rep-controls">
+          <UButton type="button" variant="outline" icon="i-lucide-minus" aria-label="ลดจำนวนครั้ง" :disabled="saving || reps === 1" @click="adjustReps(-1)" />
+          <input id="actual-reps" v-model.number="reps" class="workout-number" type="number" inputmode="numeric" min="1" step="1" required :disabled="saving">
+          <UButton type="button" variant="outline" icon="i-lucide-plus" aria-label="เพิ่มจำนวนครั้ง" :disabled="saving || reps === Number.MAX_SAFE_INTEGER" @click="adjustReps(1)" />
+        </div>
+        <p>ครั้ง</p>
+      </div>
+      <p v-else>กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง</p>
       <template v-if="current.kind === 'cardio'">
         <label for="actual-zone">โซนหัวใจ (เว้นได้)</label>
         <p v-if="current.preferredZones" id="preferred-zones">โซนแนะนำ {{ current.preferredZones.min }}–{{ current.preferredZones.max }}</p>
@@ -153,42 +216,66 @@ async function cancel() {
         </select>
       </template>
       <p v-if="validation" role="alert">{{ validation }}</p>
-      <div class="workout-actions">
-        <UButton block type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
-        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="skip">ข้ามท่านี้</UButton>
+      <div class="workout-card-actions">
+        <div class="workout-primary-row">
+          <UButton v-if="current.target.mode === 'reps' || recordedSeconds !== undefined" id="save-set" block icon="i-lucide-check" type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
+          <UButton v-else-if="targetSeconds > 0" block :icon="setTimerStatus === 'running' ? 'i-lucide-pause' : 'i-lucide-play'" type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
+          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" icon="i-lucide-square" color="neutral" variant="outline" :disabled="saving" @click="stopSet">หยุดเวลา</UButton>
+        </div>
+        <UButton color="neutral" variant="ghost" icon="i-lucide-skip-forward" type="button" :disabled="saving" @click="skip">ข้ามท่านี้</UButton>
       </div>
     </form>
     <section v-else-if="active.step === 'rest' && current" class="empty-state workout-panel">
-      <h2 ref="stepHeading" tabindex="-1">พักระหว่างเซ็ต</h2>
-      <p>เวลาพักตามแผน {{ active.timer.durationMs / 1000 }} วินาที</p>
-      <p role="timer" aria-label="เวลาพักคงเหลือ" class="rest-clock">{{ formatClock(restSeconds) }}</p>
-      <p v-if="active.timer.status === 'paused'">หยุดพักชั่วคราว</p>
-      <p v-if="active.timer.status === 'completed'" role="status">ครบเวลาพัก</p>
+      <h2 ref="stepHeading" tabindex="-1">{{ active.restKind === 'exercise' ? 'พักก่อนท่าถัดไป' : 'พักระหว่างเซ็ต' }}</h2>
+      <div class="workout-readout">
+        <p id="rest-clock-label" aria-live="polite">{{ active.timer.status === 'completed' ? 'ครบเวลาพัก' : active.timer.status === 'paused' ? 'หยุดพักชั่วคราว' : 'เวลาพักที่เหลือ' }}</p>
+        <p role="timer" aria-labelledby="rest-clock-label" class="workout-number">{{ restSeconds }}</p>
+        <p>วินาที</p>
+      </div>
       <p v-if="active.timer.status === 'completed' && alertStatus" role="status">{{ alertStatus }}</p>
-      <p>ถัดไป {{ current.name }} · เซ็ตที่ {{ active.next.setNumber }} จาก {{ current.sets }}</p>
+      <div class="ui-row workout-next">
+        <div>
+          <p>ถัดไป <strong>{{ current.name }}</strong></p>
+          <p class="workout-next-set">เซ็ตที่ {{ active.next.setNumber }} จาก {{ current.sets }}</p>
+        </div>
+        <UButton v-if="hasHelp" type="button" variant="outline" icon="i-lucide-info" class="size-11 justify-center p-0"
+          aria-label="วิธีทำท่าถัดไป" aria-haspopup="dialog" @click="help?.showModal()" />
+      </div>
       <div class="workout-actions">
-        <UButton block type="button" :disabled="saving" @click="useRestPrimary">{{ restPrimary[active.timer.status] }}</UButton>
+        <UButton block type="button" :icon="restIcons[active.timer.status]" :disabled="saving" @click="useRestPrimary">{{ active.timer.status === 'completed' && active.restKind === 'exercise' ? 'ไปท่าถัดไป' : restPrimary[active.timer.status] }}</UButton>
         <UButton color="neutral" variant="outline" v-if="active.timer.status !== 'idle'" type="button" :disabled="saving" @click="controlRest('reset')">รีเซ็ต</UButton>
         <UButton color="neutral" variant="outline" v-if="active.timer.status !== 'completed'" type="button" :disabled="saving" @click="skip">ข้ามพัก</UButton>
       </div>
     </section>
-    <section v-else-if="active.step === 'readyToFinish'" class="empty-state workout-panel">
-      <h2 ref="stepHeading" tabindex="-1">พร้อมจบการออกกำลังกาย</h2>
-      <p v-if="active.results.length === 1 && active.results[0]?.status === 'done'">บันทึกแล้ว {{ formatSetResult(active.results[0]) }}</p>
-      <p v-else>จัดการครบ {{ active.results.length }} เซ็ตแล้ว</p>
-      <div class="workout-actions">
-        <UButton block type="button" :disabled="saving" @click="finish('completed')">จบการออกกำลังกาย</UButton>
+    <template v-else-if="summary">
+      <section class="empty-state workout-celebration" aria-labelledby="workout-encouragement">
+        <span class="workout-celebration-icon" aria-hidden="true">
+          <UIcon name="i-lucide-sparkles" class="size-7" />
+        </span>
+        <p class="eyebrow">พร้อมบันทึกผล</p>
+        <h2 id="workout-encouragement" ref="stepHeading" tabindex="-1">{{ summary.message }}</h2>
+        <dl class="workout-summary">
+          <div><dt>ทำครบ</dt><dd>{{ summary.completed }} ท่า</dd></div>
+          <div><dt>ข้าม</dt><dd>{{ summary.skipped }} ท่า</dd></div>
+        </dl>
+      </section>
+      <div class="workout-actions workout-finish-actions">
+        <UButton block icon="i-lucide-check" type="button" :disabled="saving" @click="finish('completed')">บันทึกและจบการออกกำลังกาย</UButton>
       </div>
-    </section>
+    </template>
     <p v-else role="alert">ไม่พบรายละเอียดของเซ็ตที่กำลังทำ</p>
-
-    <details class="workout-session-actions">
-      <summary>ตัวเลือกเซสชัน</summary>
-      <div class="library-actions">
-        <UButton color="neutral" variant="outline" v-if="active.step !== 'readyToFinish'" type="button" :disabled="saving" @click="finish('endedEarly')">จบก่อนกำหนด</UButton>
-        <UButton color="error" variant="soft" type="button" :disabled="saving" @click="cancel">ยกเลิกเซสชัน</UButton>
+    <dialog v-if="current" ref="help" class="ui-dialog" aria-labelledby="exercise-help-title">
+      <div class="ui-row">
+        <h2 id="exercise-help-title">วิธีทำ {{ current.name }}</h2>
+        <UButton type="button" icon="i-lucide-x" variant="ghost" aria-label="ปิด" autofocus @click="help?.close()" />
       </div>
-    </details>
+      <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
+      <p v-if="current.exerciseNotes" class="workout-copy">{{ current.exerciseNotes }}</p>
+      <p v-if="current.prescriptionNotes" class="workout-copy">{{ current.prescriptionNotes }}</p>
+      <a v-if="current.mediaUrl && /^https:/i.test(current.mediaUrl)" :href="current.mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
+    </dialog>
+
+
   </template>
   <p v-else>ไม่มีเซสชันที่กำลังทำอยู่</p>
 </template>

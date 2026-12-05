@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { datesInWeek, isLocalDate, localDateAt, shiftLocalDate, weekdayOf } from '../domain/local-date'
@@ -28,6 +28,14 @@ function goToDate(date: LocalDate) {
   if (date !== selectedDate.value) void router.push({ name: 'plan', query: { date } })
 }
 
+async function goToToday() {
+  if (selectedDate.value !== today) await router.push({ name: 'plan', query: { date: today } })
+  await nextTick()
+  const row = document.getElementById('plan-today')
+  row?.scrollIntoView({ block: 'nearest' })
+  row?.focus({ preventScroll: true })
+}
+
 function selectDate(event: Event) {
   const input = event.target as HTMLInputElement
   if (input.validity.valid && isLocalDate(input.value)) goToDate(input.value)
@@ -52,27 +60,30 @@ function selectDate(event: Event) {
       <label for="plan-date">ไปที่วันที่</label>
       <div class="schedule-date-actions">
         <input id="plan-date" type="date" min="0001-01-01" max="9999-12-31" :value="selectedDate" @change="selectDate">
-        <UButton color="neutral" variant="soft" type="button" :disabled="selectedDate === today" @click="goToDate(today)">
+        <UButton color="neutral" variant="soft" type="button" @click="goToToday">
           กลับวันนี้
         </UButton>
       </div>
     </div>
   </div>
-  <nav class="library-actions plan-library-links" aria-label="คลังสำหรับจัดแผน">
-    <UButton :to="{ name: 'templates' }" variant="soft" icon="i-lucide-layout-template">คลังเทมเพลต</UButton>
-    <UButton :to="{ name: 'exercises' }" variant="soft" icon="i-lucide-dumbbell">คลังท่า</UButton>
-  </nav>
-  <ul class="history-list">
-    <li v-for="{ date, resolution, weekday } in rows" :key="date" class="empty-state week-day"
-      :class="{ 'week-day-selected': date === selectedDate }">
-      <div>
-        <h2><time :datetime="date" :aria-current="date === today ? 'date' : undefined">{{ weekday }} {{ formatPlanDate(date) }}</time></h2>
-        <p>{{ resolutionLabel(resolution) }}
-          <span v-if="resolution.kind !== 'unplanned'">· {{ sourceLabel(resolution) }}</span>
-        </p>
-      </div>
-      <UButton :to="{ name: 'plan-day', params: { date } }" variant="outline" icon="i-lucide-pencil"
-        :aria-label="'แก้แผน ' + weekday + ' ' + formatPlanDate(date)">แก้แผน</UButton>
+
+  <ul class="history-list compact-week">
+    <li v-for="{ date, resolution, weekday } in rows" :key="date">
+      <RouterLink :id="date === today ? 'plan-today' : undefined" :to="{ name: 'plan-day', params: { date } }"
+        class="ui-list-link" :class="{ 'week-day-selected': date === selectedDate || date === today }"
+        :aria-current="date === today ? 'date' : undefined">
+        <span>
+          <strong>{{ date === today ? 'วันนี้' : weekday }} · <time :datetime="date">{{ formatPlanDate(date) }}</time></strong>
+          <small>{{ resolutionLabel(resolution) }}<template v-if="resolution.kind !== 'unplanned'"> · {{ sourceLabel(resolution) }}</template></small>
+        </span>
+        <span aria-hidden="true">›</span>
+      </RouterLink>
     </li>
   </ul>
+  <nav class="plan-library-links" aria-label="คลังสำหรับจัดแผน">
+    <UButton :to="{ name: 'templates' }" color="neutral" variant="outline" icon="i-lucide-layout-template"
+      class="plan-shortcut">คลังเทมเพลต</UButton>
+    <UButton :to="{ name: 'exercises' }" color="neutral" variant="outline" icon="i-lucide-dumbbell"
+      class="plan-shortcut">คลังท่า</UButton>
+  </nav>
 </template>

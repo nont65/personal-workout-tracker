@@ -101,8 +101,11 @@ function parseTarget(value: unknown, path: string): Target {
   const target = object(value, path)
   const mode = choice(target.mode, ['reps', 'duration', 'both'], `${path}.mode`)
   if (mode === 'reps') return { mode, reps: integer(target.reps, `${path}.reps`) }
-  if (mode === 'duration') return { mode, durationSeconds: integer(target.durationSeconds, `${path}.durationSeconds`) }
-  return { mode, reps: integer(target.reps, `${path}.reps`), durationSeconds: integer(target.durationSeconds, `${path}.durationSeconds`) }
+  const duration = target.durationSeconds === undefined ? {} : {
+    durationSeconds: integer(target.durationSeconds, `${path}.durationSeconds`),
+  }
+  if (mode === 'duration') return { mode, ...duration }
+  return { mode, reps: integer(target.reps, `${path}.reps`), ...duration }
 }
 
 function parsePrescriptionFields(value: Record<string, unknown>, path: string) {
@@ -111,6 +114,9 @@ function parsePrescriptionFields(value: Record<string, unknown>, path: string) {
     sets: integer(value.sets, `${path}.sets`),
     target: parseTarget(value.target, `${path}.target`),
     restSeconds: integer(value.restSeconds, `${path}.restSeconds`, 0),
+  }
+  if (value.restAfterExerciseSeconds !== undefined) {
+    fields.restAfterExerciseSeconds = integer(value.restAfterExerciseSeconds, `${path}.restAfterExerciseSeconds`, 0)
   }
   if (value.preferredZones !== undefined) {
     const zonePath = `${path}.preferredZones`

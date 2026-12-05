@@ -102,10 +102,10 @@ async function submit() {
           <label v-if="hasOverride || draft.kind === 'clear'"><input v-model="draft.kind" type="radio" value="clear"> ล้างแผนเฉพาะวัน</label>
         </div>
       </fieldset>
-      <label v-if="draft.kind === 'permanent'">วันเริ่มมีผล
+      <label v-if="draft.kind === 'permanent'" class="plan-field">วันเริ่มมีผล
         <input v-model="draft.effectiveFrom" type="date" min="0001-01-01" max="9999-12-31" required>
       </label>
-      <label v-if="draft.kind !== 'clear'">แผนใหม่
+      <label v-if="draft.kind !== 'clear'" class="plan-field">แผนใหม่
         <select v-model="draft.assignment" required>
           <option value="" disabled>เลือกวันพักหรือเทมเพลต</option>
           <option value="rest">วันพัก</option>

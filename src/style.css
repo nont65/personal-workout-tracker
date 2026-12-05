@@ -226,6 +226,8 @@ details[open] > summary { margin-bottom: 0.75rem; }
   justify-content: center;
 }
 
+.schedule-date { flex: 1 1 13rem; min-width: 0; }
+
 .schedule-date label {
   margin-bottom: 0.25rem;
   color: var(--ui-text-muted);
@@ -233,7 +235,8 @@ details[open] > summary { margin-bottom: 0.75rem; }
 }
 
 .schedule-date input {
-  width: auto;
+  flex: 1;
+  width: 0;
   min-width: 0;
   margin: 0;
 }
@@ -369,10 +372,16 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
 
 .template-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.875rem;
   margin-block: 0.875rem;
 }
+
+.template-fields label { display: flex; flex-direction: column; justify-content: space-between; }
+.template-target-type { grid-column: 1 / -1; }
+.prescription-actions { border-bottom: 1px solid var(--ui-border); padding-bottom: 0.625rem; }
+.exercise-fields { display: grid; gap: 1rem; width: 100%; min-width: 0; }
+.exercise-fields details label + label { margin-top: 0.75rem; }
 
 @media (max-width: 40rem) {
   .library-editor > button[type='submit'] {
@@ -383,7 +392,7 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
 
 .ui-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .ui-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.ui-disclosure > summary, .ui-menu > summary {
+.ui-disclosure > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -392,33 +401,8 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
   list-style: none;
   font-weight: 650;
 }
-:is(.ui-disclosure, .ui-menu) > summary::-webkit-details-marker { display: none; }
+.ui-disclosure > summary::-webkit-details-marker { display: none; }
 .ui-disclosure > summary small, .ui-list-link small { display: block; color: var(--ui-text-muted); font-weight: 400; }
-.ui-menu { flex-shrink: 0; position: relative; }
-.ui-menu > summary {
-  min-width: 44px;
-  justify-content: center;
-  padding-inline: 0.6rem;
-  border-radius: 0.625rem;
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg-elevated, white);
-}
-.ui-menu[open] > summary { margin: 0; }
-.ui-menu-items {
-  position: absolute;
-  z-index: 4;
-  inset: calc(100% + 0.35rem) 0 auto auto;
-  width: max-content;
-  max-width: min(14rem, 72vw);
-  display: grid;
-  padding: 0.4rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg-elevated, white);
-  box-shadow: 0 8px 24px #152d211c;
-}
-.ui-menu-items > button { justify-content: start; white-space: normal; text-align: start; }
-main .ui-menu-items p { padding: 0.5rem; margin: 0; font-size: 0.875rem; }
 .ui-dialog {
   position: fixed;
   inset: 0;
@@ -552,6 +536,7 @@ main .ui-list-link {
 }
 .scope-options label:has(:checked) { border-color: var(--ui-primary); background: var(--ui-bg-muted); }
 .scope-options input[type='radio'] { width: auto; min-height: 0; margin: 0; accent-color: var(--ui-primary); }
+.plan-field, .plan-field :is(input, select) { width: 100%; min-width: 0; }
 .library-form > :is(.template-phase, .ui-disclosure, .editor-actions) { width: 100%; min-width: 0; }
 .prescription { border: 1px solid var(--ui-border); padding: 0.5rem; border-radius: 0.75rem; margin-block-end: 0.625rem; }
 .history-summary small { flex-basis: 100%; color: var(--ui-text-muted); }
@@ -579,5 +564,4 @@ main .ui-list-link {
   }
   .schedule-toolbar { gap: 0.5rem; padding: 0.625rem; }
   .workout-primary-row button { padding-inline: 0.5rem; }
-  .template-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

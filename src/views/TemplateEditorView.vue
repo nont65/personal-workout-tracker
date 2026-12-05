@@ -94,19 +94,24 @@ async function submit() {
       <summary><strong>{{ phaseNames[phase] }}</strong><span>{{ draft.phases[phase].length }} ท่า ⌄</span></summary>
       <details v-for="(item, index) in draft.phases[phase]" :id="'prescription-' + item.id" :key="item.id" class="prescription ui-disclosure">
         <summary><span><strong>{{ exerciseFor(item)?.name ?? 'ไม่พบชื่อท่า' }}</strong><small>{{ item.sets }} เซ็ต × {{ formatTarget(item.target) }}</small></span><span aria-hidden="true">⌄</span></summary>
-        <div class="library-actions">
-          <UButton color="neutral" variant="outline" type="button" :disabled="index === 0" @click="move(phase, index, index - 1)">เลื่อนขึ้น</UButton>
-          <UButton color="neutral" variant="outline" type="button" :disabled="index === draft.phases[phase].length - 1" @click="move(phase, index, index + 1)">เลื่อนลง</UButton>
-          <UButton color="neutral" variant="outline" type="button" @click="draft.phases[phase].splice(index, 1)">นำท่าออก</UButton>
+        <div class="ui-row prescription-actions" role="group" aria-label="จัดการท่าในเทมเพลต">
+          <div class="library-actions">
+            <UButton color="neutral" variant="outline" type="button" icon="i-lucide-arrow-up" class="size-11 justify-center p-0"
+              aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น" :disabled="index === 0" @click="move(phase, index, index - 1)" />
+            <UButton color="neutral" variant="outline" type="button" icon="i-lucide-arrow-down" class="size-11 justify-center p-0"
+              aria-label="เลื่อนลง" title="เลื่อนลง" :disabled="index === draft.phases[phase].length - 1" @click="move(phase, index, index + 1)" />
+          </div>
+          <UButton color="error" variant="ghost" type="button" icon="i-lucide-list-minus" class="size-11 shrink-0 justify-center p-0"
+            aria-label="นำท่าออกจากเทมเพลต" title="นำท่าออกจากเทมเพลต" @click="draft.phases[phase].splice(index, 1)" />
         </div>
         <div class="template-fields">
-          <label>จำนวนเซ็ต <input v-model.number="item.sets" type="number" min="1" step="1" required></label>
-          <label>ประเภทเป้าหมาย
+          <label class="template-target-type">ประเภทเป้าหมาย
             <select :value="singleTarget(item.target).mode" @change="changeMode(item, ($event.target as HTMLSelectElement).value as 'reps' | 'duration')">
               <option value="reps">จำนวนครั้ง</option>
               <option value="duration">เวลา</option>
             </select>
           </label>
+          <label>จำนวนเซ็ต <input v-model.number="item.sets" type="number" min="1" step="1" required></label>
           <label v-if="item.target.mode === 'reps'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
           <label v-if="item.target.mode !== 'reps'">
             เวลาเป้าหมาย (วินาที)

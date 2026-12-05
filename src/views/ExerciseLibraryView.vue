@@ -7,6 +7,10 @@ import type { ExerciseDefinition } from '../domain/types'
 
 const { state, save, saving } = useWorkout()
 const plan = computed(() => state.value?.plan)
+const rows = computed(() => plan.value?.exercises.map(exercise => ({
+  exercise,
+  usedBy: templatesUsingExercise(plan.value, exercise.id).length,
+})) ?? [])
 
 async function remove(exercise: ExerciseDefinition) {
   if (!window.confirm(`ลบท่า “${exercise.name}” หรือไม่`)) return
@@ -18,23 +22,21 @@ async function remove(exercise: ExerciseDefinition) {
   <UButton :to="{ name: 'plan' }" color="neutral" variant="ghost" icon="i-lucide-arrow-left" class="library-back">กลับหน้าแผน</UButton>
   <div class="library-heading">
     <h1>คลังท่า</h1>
-    <UButton :to="{ name: 'exercise-new' }" icon="i-lucide-plus">เพิ่มท่า</UButton>
+    <UButton :to="{ name: 'exercise-new' }" icon="i-lucide-plus" class="size-11 shrink-0 justify-center p-0"
+      aria-label="เพิ่มท่า" title="เพิ่มท่า" />
   </div>
-  <p v-if="!plan?.exercises.length">ยังไม่มีท่าในคลัง</p>
+  <p v-if="!rows.length">ยังไม่มีท่าในคลัง</p>
   <ul v-else class="history-list">
-    <li v-for="exercise in plan.exercises" :key="exercise.id" class="empty-state compact-item">
+    <li v-for="{ exercise, usedBy } in rows" :key="exercise.id" class="empty-state compact-item">
       <div class="ui-row library-item">
         <RouterLink :to="{ name: 'exercise-edit', params: { id: exercise.id } }" class="ui-list-link">
-          <span><strong>{{ exercise.name }}</strong><small>{{ exercise.kind === 'cardio' ? 'คาร์ดิโอ' : 'ท่าเคลื่อนไหว' }}</small></span>
-          <span aria-hidden="true">›</span>
+          <span>
+            <strong>{{ exercise.name }}</strong>
+            <small>{{ exercise.kind === 'cardio' ? 'คาร์ดิโอ' : 'ท่าเคลื่อนไหว' }}<template v-if="usedBy"> · ใช้ใน {{ usedBy }} เทมเพลต</template></small>
+          </span>
         </RouterLink>
-        <details class="ui-menu">
-          <summary :aria-label="'ตัวเลือก ' + exercise.name">⋯</summary>
-          <div class="ui-menu-items">
-            <UButton v-if="!templatesUsingExercise(plan, exercise.id).length" color="error" variant="soft" type="button" :disabled="saving" @click="remove(exercise)">ลบท่า</UButton>
-            <p v-if="templatesUsingExercise(plan, exercise.id).length">ยังลบไม่ได้ เพราะมีเทมเพลตใช้อยู่</p>
-          </div>
-        </details>
+        <UButton v-if="!usedBy" color="error" variant="ghost" type="button" icon="i-lucide-trash-2" class="size-11 shrink-0 justify-center p-0"
+          :aria-label="'ลบท่า ' + exercise.name" title="ลบท่า" :disabled="saving" @click="remove(exercise)" />
       </div>
     </li>
   </ul>

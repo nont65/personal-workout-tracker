@@ -11,6 +11,10 @@ export type Target =
   | { mode: 'duration'; durationSeconds?: number }
   | { mode: 'both'; reps: number; durationSeconds?: number }
 
+export function singleTarget(target: Target): Exclude<Target, { mode: 'both' }> {
+  return target.mode === 'both' ? { mode: 'duration', durationSeconds: target.durationSeconds } : target
+}
+
 export interface ExerciseDefinition {
   id: Id
   name: string

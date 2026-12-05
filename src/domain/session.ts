@@ -1,4 +1,4 @@
-import { phases } from './types'
+import { phases, singleTarget } from './types'
 import { localDateAt } from './local-date'
 import { resolveSchedule } from './schedule'
 import { changeRestTimer, type RestTimer, type TimerAction } from './rest-timer'
@@ -91,7 +91,7 @@ export function startSession(plan: PlanData, now: Date, id: Id): ActiveSession {
         prescriptionNotes: item.notes,
         mediaUrl: exercise.mediaUrl,
         sets: item.sets,
-        target: { ...item.target },
+        target: { ...singleTarget(item.target) },
         restSeconds: item.restSeconds,
         restAfterExerciseSeconds: item.restAfterExerciseSeconds,
         preferredZones: item.preferredZones && { ...item.preferredZones },

@@ -75,13 +75,11 @@ function useSetTimerPrimary() {
   startSetTimer()
 }
 
-async function stopAndRecordSet() {
+function stopSet() {
   const seconds = stopSetTimer()
   if (seconds === undefined && setTimerStatus.value !== 'completed') {
     validation.value = 'จับเวลาอย่างน้อย 1 วินาทีก่อนบันทึก'
-    return
   }
-  await record()
 }
 
 async function editReps() {
@@ -98,7 +96,7 @@ async function record() {
   if (session?.step !== 'working' || !exercise) return
   if (exercise.target.mode !== 'reps' && recordedSeconds.value === undefined) {
     validation.value = targetSeconds.value > 0
-      ? 'จับเวลาให้ครบ หรือกดหยุดและบันทึกเซ็ตหลังจับเวลาอย่างน้อย 1 วินาที'
+      ? 'จับเวลาให้ครบ หรือกดหยุดหลังจับเวลาอย่างน้อย 1 วินาที'
       : 'กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง'
     return
   }
@@ -163,8 +161,9 @@ async function cancel() {
         <p role="timer" aria-label="เวลาเซ็ตคงเหลือ">{{ setSeconds }} วินาที</p>
         <p v-if="recordedSeconds !== undefined" role="status">จับเวลาได้ {{ recordedSeconds }} วินาที</p>
         <div class="library-actions">
-          <UButton type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
-          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="stopAndRecordSet">หยุดและบันทึกเซ็ต</UButton>
+          <UButton v-if="recordedSeconds !== undefined" type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
+          <UButton v-else type="button" :disabled="saving" @click="useSetTimerPrimary">{{ setTimerPrimary[setTimerStatus] }}</UButton>
+          <UButton v-if="setTimerStatus === 'running' || setTimerStatus === 'paused'" type="button" color="neutral" variant="outline" :disabled="saving" @click="stopSet">หยุดเวลา</UButton>
         </div>
       </div>
       <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
@@ -194,7 +193,7 @@ async function cancel() {
       </template>
       <p v-if="validation" role="alert">{{ validation }}</p>
       <div class="workout-actions">
-        <UButton block type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
+        <UButton v-if="current.target.mode === 'reps'" block type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
         <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="skip">ข้ามท่านี้</UButton>
       </div>
     </form>

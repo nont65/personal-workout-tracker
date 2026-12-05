@@ -109,7 +109,8 @@ const cooldown = { phase: 'cooldown', itemId: 'cooldown-set', setNumber: 1 } as 
 it('traverses exercises and phases, inserting rest only between sets of the same exercise', () => {
   const started = startSession(guidedPlan(), now, 'guided')
   expect(started).toMatchObject({ step: 'working', current: warmup })
-  const main = logSet(started, warmup, { actualReps: 4, actualDurationSeconds: 20 })
+  expect(started.snapshot.phases.warmup[0]?.target).toEqual({ mode: 'duration', durationSeconds: 15 })
+  const main = logSet(started, warmup, { actualDurationSeconds: 20 })
   expect(main).toMatchObject({ step: 'working', current: position })
   const rest = logSet(main, position, { actualReps: 7 })
   const setTwo = { ...position, setNumber: 2 }
@@ -122,7 +123,7 @@ it('traverses exercises and phases, inserting rest only between sets of the same
   const nextExercise = skipExercise(working, setTwo)
   expect(nextExercise).toMatchObject({ step: 'working', current: cardio })
   expect(nextExercise.results).toEqual([
-    { ...warmup, status: 'done', actualReps: 4, actualDurationSeconds: 20 },
+    { ...warmup, status: 'done', actualDurationSeconds: 20 },
     { ...position, status: 'done', actualReps: 7 },
     { ...setTwo, status: 'skipped' },
     { ...setTwo, setNumber: 3, status: 'skipped' },
@@ -138,8 +139,8 @@ it('traverses exercises and phases, inserting rest only between sets of the same
 
 it('validates mode-specific fields and zones, and accepts a blank zone for cardio', () => {
   const started = startSession(guidedPlan(), now, 'guided')
-  expect(() => logSet(started, warmup, { actualReps: 1 })).toThrow('เวลา')
-  expect(() => logSet(started, warmup, { actualReps: 1, actualDurationSeconds: 1, heartRateZone: 2 })).toThrow('คาร์ดิโอ')
+  expect(() => logSet(started, warmup, {})).toThrow('เวลา')
+  expect(() => logSet(started, warmup, { actualDurationSeconds: 1, heartRateZone: 2 })).toThrow('คาร์ดิโอ')
   const main = skipExercise(started, warmup)
   expect(() => logSet(main, position, { actualReps: 1, actualDurationSeconds: 1 })).toThrow('เวลา')
   const cardioStep = skipExercise(main, position)

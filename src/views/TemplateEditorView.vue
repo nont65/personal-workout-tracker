@@ -6,7 +6,7 @@ import { computed, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFormDraft } from '../composables/form-draft'
 import { useWorkout } from '../composables/workout'
-import { phases, type ExercisePrescription, type Phase, type Target, type WorkoutTemplate } from '../domain/types'
+import { phases, singleTarget, type ExercisePrescription, type Phase, type WorkoutTemplate } from '../domain/types'
 import { phaseNames } from './workout-labels'
 
 const { state, saving, save } = useWorkout()
@@ -39,17 +39,20 @@ function move(phase: Phase, from: number, to: number) {
   items.splice(to, 0, item)
 }
 
-function changeMode(item: ExercisePrescription, mode: Target['mode']) {
+function changeMode(item: ExercisePrescription, mode: 'reps' | 'duration') {
   const reps = 'reps' in item.target ? item.target.reps : 1
   const durationSeconds = item.target.mode === 'reps' ? undefined : item.target.durationSeconds
   if (mode === 'reps') item.target = { mode, reps }
   if (mode === 'duration') item.target = { mode, durationSeconds }
-  if (mode === 'both') item.target = { mode, reps, durationSeconds }
 }
 
 async function submit() {
   if (conflict.value || missing) return
-  if (await save({ kind: 'library', action: { kind: 'save-template', mode: id ? 'edit' : 'create', template: payload() } })) {
+  const template = payload()
+  for (const phase of phases) {
+    for (const item of template.phases[phase]) item.target = singleTarget(item.target)
+  }
+  if (await save({ kind: 'library', action: { kind: 'save-template', mode: id ? 'edit' : 'create', template } })) {
     markSaved()
     await router.push({ name: 'templates' })
   }
@@ -80,13 +83,12 @@ async function submit() {
         <div class="template-fields">
           <label>จำนวนเซ็ต <input v-model.number="item.sets" type="number" min="1" step="1" required></label>
           <label>ประเภทเป้าหมาย
-            <select :value="item.target.mode" @change="changeMode(item, ($event.target as HTMLSelectElement).value as Target['mode'])">
+            <select :value="singleTarget(item.target).mode" @change="changeMode(item, ($event.target as HTMLSelectElement).value as 'reps' | 'duration')">
               <option value="reps">จำนวนครั้ง</option>
               <option value="duration">เวลา</option>
-              <option value="both">จำนวนครั้งและเวลา</option>
             </select>
           </label>
-          <label v-if="item.target.mode !== 'duration'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
+          <label v-if="item.target.mode === 'reps'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
           <label v-if="item.target.mode !== 'reps'">
             เวลาเป้าหมาย (วินาที)
             <input :value="item.target.durationSeconds" type="number" min="1" step="1" required

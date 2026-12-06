@@ -6,6 +6,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
 import { useSetTimer } from '../composables/set-timer'
+import { durationParts } from '../domain/duration-format'
 import { exerciseAt, exerciseProgress, validateActualSet, type HistoryEntry } from '../domain/session'
 import ExerciseProgress from './ExerciseProgress.vue'
 import { phaseNames } from './workout-labels'
@@ -72,6 +73,8 @@ const {
   recordedSeconds.value = seconds
   validation.value = ''
 })
+const setReadout = computed(() => durationParts(recordedSeconds.value ?? setSeconds.value))
+const restReadout = computed(() => durationParts(restSeconds.value))
 
 watch(stepKey, () => {
   resetSetTimer()
@@ -194,8 +197,10 @@ async function cancel() {
       </div>
       <div v-if="targetSeconds > 0" class="workout-readout">
         <p id="set-stopwatch-label">{{ recordedSeconds !== undefined ? 'เวลาที่ทำจริง' : setTimerStatus === 'idle' ? 'พร้อมจับเวลา' : setTimerStatus === 'paused' ? 'พักชั่วคราว' : 'เวลาที่เหลือ' }}</p>
-        <p class="workout-number" :role="recordedSeconds === undefined ? 'timer' : 'status'" aria-labelledby="set-stopwatch-label">{{ recordedSeconds ?? setSeconds }}</p>
-        <p>วินาที</p>
+        <p :role="recordedSeconds === undefined ? 'timer' : 'status'" aria-labelledby="set-stopwatch-label">
+          <span class="workout-number block">{{ setReadout.value }}</span>
+          <span class="mt-1 block">{{ setReadout.unit }}</span>
+        </p>
       </div>
       <div v-else-if="targetReps !== undefined" class="workout-readout">
         <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
@@ -229,8 +234,10 @@ async function cancel() {
       <h2 ref="stepHeading" tabindex="-1">{{ active.restKind === 'exercise' ? 'พักก่อนท่าถัดไป' : 'พักระหว่างเซ็ต' }}</h2>
       <div class="workout-readout">
         <p id="rest-clock-label" aria-live="polite">{{ active.timer.status === 'completed' ? 'ครบเวลาพัก' : active.timer.status === 'paused' ? 'หยุดพักชั่วคราว' : 'เวลาพักที่เหลือ' }}</p>
-        <p role="timer" aria-labelledby="rest-clock-label" class="workout-number">{{ restSeconds }}</p>
-        <p>วินาที</p>
+        <p role="timer" aria-labelledby="rest-clock-label">
+          <span class="workout-number block">{{ restReadout.value }}</span>
+          <span class="mt-1 block">{{ restReadout.unit }}</span>
+        </p>
       </div>
       <p v-if="active.timer.status === 'completed' && alertStatus" role="status">{{ alertStatus }}</p>
       <div class="ui-row workout-next">

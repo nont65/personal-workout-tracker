@@ -1,0 +1,15 @@
+export function durationParts(seconds: number): { value: string; unit: string } {
+  if (seconds < 60) return { value: String(seconds), unit: 'วินาที' }
+
+  const hours = Math.floor(seconds / 3600)
+  const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, '0')
+  const remainder = String(seconds % 60).padStart(2, '0')
+  if (hours === 0) return { value: `${minutes}:${remainder}`, unit: 'นาที' }
+
+  return { value: `${String(hours).padStart(2, '0')}:${minutes}:${remainder}`, unit: 'ชั่วโมง' }
+}
+
+export function formatDuration(seconds: number): string {
+  const { value, unit } = durationParts(seconds)
+  return `${value} ${unit}`
+}

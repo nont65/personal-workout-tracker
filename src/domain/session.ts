@@ -2,6 +2,7 @@ import { phases, singleTarget } from './types'
 import { localDateAt } from './local-date'
 import { resolveSchedule } from './schedule'
 import { changeRestTimer, type RestTimer, type TimerAction } from './rest-timer'
+import { formatDuration } from './duration-format'
 import type { ExerciseDefinition, ExercisePrescription, HeartRateZone, Id, LocalDate, Phase, PlanData, Target, WorkoutTemplate } from './types'
 
 interface SessionExerciseSnapshot extends Omit<ExercisePrescription, 'id' | 'notes'> {
@@ -220,7 +221,7 @@ export function finishSession(session: ActiveSession, now: Date, outcome: Histor
 
 export function formatTarget(target: Target): string {
   if (target.mode === 'reps') return `${target.reps} ครั้ง`
-  const time = target.durationSeconds === undefined ? 'ยังไม่ได้กำหนดเวลา' : `${target.durationSeconds} วินาที`
+  const time = target.durationSeconds === undefined ? 'ยังไม่ได้กำหนดเวลา' : formatDuration(target.durationSeconds)
   return target.mode === 'duration' ? time : `${target.reps} ครั้ง / ${time}`
 }
 
@@ -228,7 +229,7 @@ export function formatSetResult(result: SetResult): string {
   if (result.status === 'skipped') return 'ข้ามแล้ว'
   const values = []
   if (result.actualReps !== undefined) values.push(`${result.actualReps} ครั้ง`)
-  if (result.actualDurationSeconds !== undefined) values.push(`${result.actualDurationSeconds} วินาที`)
+  if (result.actualDurationSeconds !== undefined) values.push(formatDuration(result.actualDurationSeconds))
   if (result.heartRateZone !== undefined) values.push(`โซน ${result.heartRateZone}`)
   return values.join(' / ')
 }

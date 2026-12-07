@@ -1,4 +1,5 @@
-import { inject, provide, ref, shallowRef, type InjectionKey } from 'vue'
+import type { ScheduleFields, ScheduleShift } from '../domain/schedule-shift'
+import { computed, inject, provide, ref, shallowRef, type InjectionKey } from 'vue'
 import { localDateAt } from '../domain/local-date'
 import { emptyPlan, LibraryError } from '../domain/library'
 import { BackupError, createBackup } from '../domain/backup'
@@ -17,8 +18,12 @@ function createWorkout() {
   const saving = ref(false)
   const error = ref('')
   let db: IDBDatabase | undefined
+  const undoShift = shallowRef<{ revision: number; schedule: ScheduleFields }>()
+  const canUndoShift = computed(() => undoShift.value?.revision !== undefined
+    && undoShift.value.revision === state.value?.revision)
 
   async function load() {
+    undoShift.value = undefined
     loading.value = true
     error.value = ''
     try {
@@ -51,6 +56,7 @@ function createWorkout() {
     error.value = ''
     try {
       state.value = await writeWorkoutState(db, expectedRevision, command)
+      undoShift.value = undefined
       return true
     } catch (cause) {
       if (cause instanceof StaleWorkoutState) {
@@ -68,6 +74,21 @@ function createWorkout() {
     } finally {
       saving.value = false
     }
+  }
+
+  async function shiftSchedule(action: ScheduleShift, revision: number) {
+    const plan = state.value?.plan
+    if (!plan || state.value?.revision !== revision) return false
+    const { overrides, scheduleVersions } = plan
+    if (!await save({ kind: 'shift-schedule', action }, revision)) return false
+    undoShift.value = { revision: revision + 1, schedule: { overrides, scheduleVersions } }
+    return true
+  }
+
+  async function undoScheduleShift() {
+    const undo = undoShift.value
+    if (!undo || !canUndoShift.value) return false
+    return save({ kind: 'undo-schedule-shift', schedule: undo.schedule }, undo.revision)
   }
 
   async function start(date: LocalDate) {
@@ -97,7 +118,7 @@ function createWorkout() {
   }
 
   const countdown = useRestCountdown(state, saving, save)
-  return { state, loading, saving, error, load, save, start, discard, exportBackup, hasActiveWorkout, ...countdown }
+  return { state, loading, saving, error, load, save, shiftSchedule, undoScheduleShift, canUndoShift, start, discard, exportBackup, hasActiveWorkout, ...countdown }
 }
 
 const workoutKey: InjectionKey<ReturnType<typeof createWorkout>> = Symbol('workout')

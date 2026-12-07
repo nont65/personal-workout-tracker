@@ -9,7 +9,7 @@ import { provideFormDrafts } from './composables/form-draft'
 import { usePwa } from './composables/pwa'
 import { provideWorkout } from './composables/workout'
 
-const { state, error, loading, load, saving, hasActiveWorkout } = provideWorkout()
+const { state, error, loading, load, saving, hasActiveWorkout, canUndoShift, undoScheduleShift } = provideWorkout()
 const dirtyDraft = provideFormDrafts()
 const { enabled, offline, update, postponed, applying, updateError, installHelp, applyUpdate } = usePwa(async () => {
   try {
@@ -61,7 +61,13 @@ onMounted(load)
       </section>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="loading" role="status">กำลังโหลดข้อมูล…</p>
-      <RouterView v-else-if="state" :key="$route.path" />
+      <template v-else-if="state">
+        <div v-if="canUndoShift && ['today', 'plan', 'plan-day'].includes(String($route.name))" class="empty-state ui-row schedule-shift-result">
+          <p role="status">เลื่อนแผนแล้ว</p>
+          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="undoScheduleShift">ย้อนการเลื่อน</UButton>
+        </div>
+        <RouterView :key="$route.path" />
+      </template>
       <UButton color="neutral" variant="outline" v-else type="button" @click="load">ลองโหลดใหม่</UButton>
     </main>
   </UApp>

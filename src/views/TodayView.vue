@@ -4,7 +4,9 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
-import { localDateAt, PLAN_TIME_ZONE } from '../domain/local-date'
+import { localDateAt, PLAN_TIME_ZONE, shiftLocalDate } from '../domain/local-date'
+import { canShiftWorkout, occupiedScheduleDates } from '../domain/schedule-shift'
+import ScheduleShiftPanel from './ScheduleShiftPanel.vue'
 import { resolveSchedule } from '../domain/schedule'
 import ExerciseProgress from './ExerciseProgress.vue'
 import { phases } from '../domain/types'
@@ -17,6 +19,12 @@ const router = useRouter()
 const { state, saving, start, discard, prepareWorkoutSound } = useWorkout()
 const now = shallowRef(new Date())
 const date = computed(() => localDateAt(now.value))
+const missedWorkout = computed(() => {
+  const current = state.value
+  const yesterday = shiftLocalDate(date.value, -1)
+  if (current?.plan && yesterday && canShiftWorkout(yesterday, current.plan)
+    && !occupiedScheduleDates(current).includes(yesterday)) return yesterday
+})
 const formatter = new Intl.DateTimeFormat('th-TH', { dateStyle: 'full', timeZone: PLAN_TIME_ZONE })
 const resolution = computed(() => state.value?.plan
   ? resolveSchedule(date.value, state.value.plan)
@@ -80,6 +88,7 @@ async function begin() {
   <p v-else-if="resolution.kind === 'missing-template'" class="empty-state">ไม่พบเทมเพลตที่กำหนดไว้ในแผนวันนี้ · {{ sourceLabel(resolution) }}</p>
   <p v-else class="empty-state">ยังไม่มีแผนสำหรับวันนี้</p>
 
+  <ScheduleShiftPanel v-if="missedWorkout" :source="missedWorkout" label="ย้ายแผนเมื่อวานมาวันนี้" />
   <UButton :to="{ name: 'plan-day', params: { date } }" block color="neutral" variant="outline"
     icon="i-lucide-pencil" trailing-icon="i-lucide-chevron-right" class="plan-shortcut"
     :ui="{ trailingIcon: 'ms-auto text-muted' }">แก้แผนวันนี้</UButton>

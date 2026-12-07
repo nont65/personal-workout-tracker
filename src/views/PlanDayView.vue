@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useFormDraft } from '../composables/form-draft'
 import { useWorkout } from '../composables/workout'
 import { emptyPlan } from '../domain/library'
+import ScheduleShiftPanel from './ScheduleShiftPanel.vue'
+import { canShiftWorkout } from '../domain/schedule-shift'
 import { isLocalDate, localDateAt, weekdayOf } from '../domain/local-date'
 import { applyScheduleChange, canScheduleTemplate, resolveSchedule, ScheduleError, weeklyVersionAt, type ScheduleChange } from '../domain/schedule'
 import type { DayAssignment } from '../domain/types'
@@ -93,6 +95,7 @@ async function submit() {
   <template v-else>
     <h2><time :datetime="date">{{ weekday && weekdayNames[weekday] }} {{ formatPlanDate(date) }}</time></h2>
     <p v-if="current">แผนปัจจุบัน {{ resolutionLabel(current) }} <span v-if="sourceLabel(current)">· {{ sourceLabel(current) }}</span></p>
+    <ScheduleShiftPanel v-if="date >= today && canShiftWorkout(date, plan)" :source="date" label="เลื่อนไปหนึ่งวัน" />
     <form class="library-form" :inert="saving" @submit.prevent="submit">
       <fieldset class="plan-scope">
         <legend>การเปลี่ยนนี้มีผลเมื่อไร</legend>

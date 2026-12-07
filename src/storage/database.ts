@@ -1,6 +1,8 @@
+import { localDateAt } from '../domain/local-date'
+import { occupiedScheduleDates, previewScheduleShift, type ScheduleFields, type ScheduleShift } from '../domain/schedule-shift'
 import { finishSession, logSet, skipExercise, skipRest, startSession, updateSessionTimer, type ActiveSession, type ActualSet, type HistoryEntry, type SetPosition } from '../domain/session'
 import { changeLibrary, emptyPlan, type LibraryCommand } from '../domain/library'
-import { applyScheduleChange, type ScheduleChange } from '../domain/schedule'
+import { applyScheduleChange, ScheduleError, type ScheduleChange } from '../domain/schedule'
 import { BackupError, type BackupV1 } from '../domain/backup'
 import type { TimerAction } from '../domain/rest-timer'
 import type { Id, PlanData, Settings } from '../domain/types'
@@ -21,6 +23,8 @@ export type WorkoutCommand =
   | { kind: 'restore'; backup: BackupV1 }
   | { kind: 'library'; action: LibraryCommand }
   | { kind: 'schedule'; action: ScheduleChange }
+  | { kind: 'shift-schedule'; action: ScheduleShift }
+  | { kind: 'undo-schedule-shift'; schedule: ScheduleFields }
   | { kind: 'settings'; preferences: Pick<Settings, 'keepScreenAwake' | 'soundEnabled' | 'vibrationEnabled'> }
   | { kind: 'seed'; plan: PlanData }
   | { kind: 'start'; id: Id; now: Date }
@@ -133,6 +137,19 @@ export function writeWorkoutState(
         ? changeLibrary(plan, command.action, () => crypto.randomUUID())
         : applyScheduleChange(plan, command.action)
       planStore.put(updated, singletonKey)
+    } else if (command.kind === 'shift-schedule') {
+      const current = await readState(tx)
+      if (localDateAt(new Date()) !== command.action.today) {
+        throw new ScheduleError('วันที่เปลี่ยนแล้ว กรุณาเปิดตัวอย่างใหม่')
+      }
+      if (!current.plan) throw new ScheduleError('ยังไม่มีแผนให้เลื่อน')
+      const result = previewScheduleShift(current.plan, command.action, occupiedScheduleDates(current))
+      if (result.conflicts.length) throw new ScheduleError('มีเซสชันอยู่ในช่วงที่จะเลื่อน กรุณาตรวจวันที่ในตัวอย่าง')
+      planStore.put({ ...current.plan, ...result.schedule }, singletonKey)
+    } else if (command.kind === 'undo-schedule-shift') {
+      const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey))
+      if (!plan) throw new ScheduleError('ไม่พบแผนที่จะย้อนการเลื่อน')
+      planStore.put({ ...plan, ...command.schedule }, singletonKey)
     } else if (command.kind === 'settings') {
       const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
       planStore.put({ ...plan, settings: { ...plan.settings, ...command.preferences } }, singletonKey)

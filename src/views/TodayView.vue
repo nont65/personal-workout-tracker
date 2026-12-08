@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { localDateAt, PLAN_TIME_ZONE, shiftLocalDate } from '../domain/local-date'
 import { canShiftWorkout, occupiedScheduleDates } from '../domain/schedule-shift'
+import TodayExtraExercise from './TodayExtraExercise.vue'
 import ScheduleShiftPanel from './ScheduleShiftPanel.vue'
 import { resolveSchedule } from '../domain/schedule'
 import ExerciseProgress from './ExerciseProgress.vue'
@@ -88,6 +89,7 @@ async function begin() {
   <p v-else-if="resolution.kind === 'missing-template'" class="empty-state">ไม่พบเทมเพลตที่กำหนดไว้ในแผนวันนี้ · {{ sourceLabel(resolution) }}</p>
   <p v-else class="empty-state">ยังไม่มีแผนสำหรับวันนี้</p>
 
+  <TodayExtraExercise v-if="!state?.active && (canStart || resolution.kind === 'rest' || resolution.kind === 'unplanned')" :date="date" />
   <ScheduleShiftPanel v-if="missedWorkout" :source="missedWorkout" label="ย้ายแผนเมื่อวานมาวันนี้" />
   <UButton :to="{ name: 'plan-day', params: { date } }" block color="neutral" variant="outline"
     icon="i-lucide-pencil" trailing-icon="i-lucide-chevron-right" class="plan-shortcut"

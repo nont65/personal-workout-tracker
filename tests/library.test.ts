@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
-import { changeLibrary, emptyPlan } from '../src/domain/library'
+import { addExerciseForDay, changeLibrary, emptyPlan } from '../src/domain/library'
 import { resolveSchedule } from '../src/domain/schedule'
 import type { PlanData, Target } from '../src/domain/types'
 
@@ -91,5 +91,41 @@ describe('library', () => {
     const deleted = changeLibrary(unscheduled, { kind: 'remove-template', id: template.id }, newId)
     expect(deleted.templates).toEqual([])
     expect(changeLibrary(deleted, { kind: 'remove-exercise', id: exercise.id }, newId).exercises).toEqual([])
+  })
+})
+
+describe('adding an exercise for one day', () => {
+  it('appends an exercise to a copy for that date and preserves the base plan', () => {
+    const { plan, exercise, template, item } = fixture()
+    let id = 0
+    const date = '2026-12-09'
+    const updated = addExerciseForDay(plan, date, {
+      exerciseId: exercise.id, sets: 2, target: { mode: 'duration', durationSeconds: 30 }, restSeconds: 0,
+    }, () => 'extra-' + ++id)
+    expect(plan.overrides).toEqual([])
+    expect(updated.scheduleVersions).toBe(plan.scheduleVersions)
+    expect(updated.templates[0]).toEqual(template)
+    expect(resolveSchedule('2026-12-10', updated)).toEqual(resolveSchedule('2026-12-10', plan))
+    expect(resolveSchedule(date, updated)).toMatchObject({
+      kind: 'template', source: 'override',
+      template: { id: 'extra-1', phases: { main: [
+        { ...item, id: 'extra-3' },
+        { id: 'extra-2', exerciseId: exercise.id, sets: 2, target: { mode: 'duration', durationSeconds: 30 } },
+      ] } },
+    })
+  })
+
+  it('starts a one-exercise plan on a rest day and rejects an invalid prescription', () => {
+    const { plan, exercise } = fixture()
+    const date = '2026-12-09'
+    plan.overrides = [{ date, assignment: { kind: 'rest' } }]
+    let id = 0
+    const nextId = () => 'extra-' + ++id
+    const input = { exerciseId: exercise.id, sets: 1, target: { mode: 'reps' as const, reps: 6 }, restSeconds: 0 }
+    const updated = addExerciseForDay(plan, date, input, nextId)
+    expect(updated.overrides).toEqual([{ date, assignment: { kind: 'template', templateId: 'extra-1' } }])
+    expect(updated.templates[1]?.phases.main).toHaveLength(1)
+    expect(() => addExerciseForDay(plan, date, { ...input, sets: 0 }, nextId)).toThrow('จำนวนเซ็ต')
+    expect(plan.overrides).toEqual([{ date, assignment: { kind: 'rest' } }])
   })
 })

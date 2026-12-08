@@ -1,11 +1,11 @@
 import { localDateAt } from '../domain/local-date'
 import { occupiedScheduleDates, previewScheduleShift, type ScheduleFields, type ScheduleShift } from '../domain/schedule-shift'
 import { finishSession, logSet, skipExercise, skipRest, startSession, updateSessionTimer, type ActiveSession, type ActualSet, type HistoryEntry, type SetPosition } from '../domain/session'
-import { changeLibrary, emptyPlan, type LibraryCommand } from '../domain/library'
+import { addExerciseForDay, changeLibrary, emptyPlan, type LibraryCommand } from '../domain/library'
 import { applyScheduleChange, ScheduleError, type ScheduleChange } from '../domain/schedule'
 import { BackupError, type BackupV1 } from '../domain/backup'
 import type { TimerAction } from '../domain/rest-timer'
-import type { Id, PlanData, Settings } from '../domain/types'
+import type { ExercisePrescription, Id, LocalDate, PlanData, Settings } from '../domain/types'
 
 const databaseName = 'personal-workout-tracker'
 const singletonKey = 'current'
@@ -23,6 +23,7 @@ export type WorkoutCommand =
   | { kind: 'restore'; backup: BackupV1 }
   | { kind: 'library'; action: LibraryCommand }
   | { kind: 'schedule'; action: ScheduleChange }
+  | { kind: 'add-today-exercise'; date: LocalDate; exercise: Omit<ExercisePrescription, 'id'> }
   | { kind: 'shift-schedule'; action: ScheduleShift }
   | { kind: 'undo-schedule-shift'; schedule: ScheduleFields }
   | { kind: 'settings'; preferences: Pick<Settings, 'keepScreenAwake' | 'soundEnabled' | 'vibrationEnabled'> }
@@ -136,6 +137,14 @@ export function writeWorkoutState(
       const updated = command.kind === 'library'
         ? changeLibrary(plan, command.action, () => crypto.randomUUID())
         : applyScheduleChange(plan, command.action)
+      planStore.put(updated, singletonKey)
+    } else if (command.kind === 'add-today-exercise') {
+      if (command.date !== localDateAt(new Date())) throw new ScheduleError('วันที่เปลี่ยนแล้ว กรุณาเปิดหน้าวันนี้ใหม่')
+      if (await requestResult(activeStore.get(singletonKey))) {
+        throw new ScheduleError('จบเซสชันที่กำลังทำอยู่ก่อนเพิ่มท่าในแผนวันนี้')
+      }
+      const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
+      const updated = addExerciseForDay(plan, command.date, command.exercise, () => crypto.randomUUID())
       planStore.put(updated, singletonKey)
     } else if (command.kind === 'shift-schedule') {
       const current = await readState(tx)

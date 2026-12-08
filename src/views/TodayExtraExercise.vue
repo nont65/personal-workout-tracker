@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import UButton from '@nuxt/ui/components/Button.vue'
+import { computed, nextTick, ref } from 'vue'
+import { useWorkout } from '../composables/workout'
+
+const props = defineProps<{ date: string }>()
+const { state, save, saving } = useWorkout()
+const exercises = computed(() => state.value?.plan?.exercises ?? [])
+const open = ref(false)
+const exerciseId = ref('')
+const sets = ref(1)
+const reps = ref(1)
+const seconds = ref(30)
+const mode = ref<'reps' | 'duration'>('reps')
+const selection = ref<HTMLSelectElement>()
+const feedback = ref('')
+
+async function show() {
+  open.value = true
+  feedback.value = ''
+  await nextTick()
+  selection.value?.focus()
+}
+
+async function submit() {
+  const exercise = exercises.value.find(({ id }) => id === exerciseId.value)
+  if (!exercise) return
+  const target = mode.value === 'reps'
+    ? { mode: 'reps' as const, reps: reps.value }
+    : { mode: 'duration' as const, durationSeconds: seconds.value }
+  if (await save({
+    kind: 'add-today-exercise', date: props.date,
+    exercise: { exerciseId: exercise.id, sets: sets.value, target, restSeconds: 0 },
+  })) {
+    feedback.value = `เพิ่ม ${exercise.name} ในแผนวันนี้แล้ว`
+    exerciseId.value = ''
+    open.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="schedule-shift">
+    <UButton v-if="!open" block color="neutral" variant="outline" icon="i-lucide-plus"
+      type="button" :disabled="saving" @click="show">เพิ่มท่าเฉพาะวันนี้</UButton>
+    <form v-else class="empty-state" aria-label="เพิ่มท่าเฉพาะวันนี้" @submit.prevent="submit">
+      <h2>เพิ่มท่าเฉพาะวันนี้</h2>
+      <p>เพิ่มท้ายช่วงหลักของแผนวันนี้</p>
+      <fieldset v-if="exercises.length" class="today-extra-fields" :disabled="saving">
+        <label class="plan-field">เลือกท่า
+          <select ref="selection" v-model="exerciseId" required>
+            <option value="" disabled>เลือกจากคลัง</option>
+            <option v-for="exercise in exercises" :key="exercise.id" :value="exercise.id">{{ exercise.name }}</option>
+          </select>
+        </label>
+        <label class="plan-field">จำนวนเซ็ต
+          <input v-model.number="sets" type="number" min="1" step="1" required>
+        </label>
+        <label class="plan-field">วัดผลด้วย
+          <select v-model="mode">
+            <option value="reps">จำนวนครั้ง</option>
+            <option value="duration">เวลา</option>
+          </select>
+        </label>
+        <label v-if="mode === 'reps'" class="plan-field">จำนวนครั้งต่อเซ็ต
+          <input v-model.number="reps" type="number" min="1" step="1" required>
+        </label>
+        <label v-else class="plan-field">วินาทีต่อเซ็ต
+          <input v-model.number="seconds" type="number" min="1" step="1" required>
+        </label>
+      </fieldset>
+      <p v-else>เพิ่มท่าใน <RouterLink :to="{ name: 'exercises' }">คลังท่า</RouterLink> ก่อนค่ะ</p>
+      <div class="schedule-shift-actions">
+        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="open = false">ยกเลิก</UButton>
+        <UButton v-if="exercises.length" type="submit" :disabled="saving || !exerciseId">เพิ่มในแผนวันนี้</UButton>
+      </div>
+    </form>
+    <p v-if="feedback" role="status">{{ feedback }}</p>
+  </section>
+</template>
+
+<style scoped>
+.today-extra-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  margin-bottom: 0.75rem;
+  padding: 0;
+  border: 0;
+}
+.today-extra-fields label:first-child { grid-column: 1 / -1; }
+</style>

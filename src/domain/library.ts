@@ -1,5 +1,6 @@
 import { PLAN_TIME_ZONE } from './local-date'
-import { phases, type ExerciseDefinition, type Id, type PlanData, type WorkoutTemplate } from './types'
+import { applyScheduleChange, resolveSchedule } from './schedule'
+import { phases, type ExerciseDefinition, type ExercisePrescription, type Id, type LocalDate, type PlanData, type WorkoutTemplate } from './types'
 
 export type LibraryCommand =
   | { kind: 'save-exercise'; mode: 'create' | 'edit'; exercise: ExerciseDefinition }
@@ -126,4 +127,26 @@ export function changeLibrary(plan: PlanData, command: LibraryCommand, newId: ()
       return { ...plan, templates: saveItem(plan.templates, normalizeTemplate(template, plan), 'create') }
     }
   }
+}
+
+export function addExerciseForDay(
+  plan: PlanData, date: LocalDate, exercise: Omit<ExercisePrescription, 'id'>, newId: () => Id,
+): PlanData {
+  const current = resolveSchedule(date, plan)
+  requireValue(current.kind !== 'missing-template', 'กรุณาแก้เทมเพลตของวันนี้ก่อนเพิ่มท่า')
+  const base = current.kind === 'template' ? current.template : undefined
+  const suffix = ` · ${date}`
+  const name = base ? (base.name.endsWith(suffix) ? base.name : base.name + suffix) : 'แผนเสริม' + suffix
+  const template = normalizeTemplate({
+    id: newId(), name, archived: false,
+    phases: { warmup: [], main: [{ ...exercise, id: newId() }], cooldown: [] },
+  }, plan)
+  if (base) {
+    // Preserve prescriptions admitted by earlier backup formats.
+    for (const phase of phases) {
+      template.phases[phase].unshift(...base.phases[phase].map(item => ({ ...item, id: newId() })))
+    }
+  }
+  const updated = { ...plan, templates: saveItem(plan.templates, template, 'create') }
+  return applyScheduleChange(updated, { kind: 'daily', date, assignment: { kind: 'template', templateId: template.id } })
 }

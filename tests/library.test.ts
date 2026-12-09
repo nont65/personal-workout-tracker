@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
 import { addExerciseForDay, changeLibrary, emptyPlan } from '../src/domain/library'
 import { resolveSchedule } from '../src/domain/schedule'
+import { startSession } from '../src/domain/session'
 import type { PlanData, Target } from '../src/domain/types'
 
 const newId = () => { throw new Error('Unexpected ID generation') }
@@ -99,7 +100,7 @@ describe('adding an exercise for one day', () => {
     const { plan, exercise, template, item } = fixture()
     let id = 0
     const date = '2026-12-09'
-    const updated = addExerciseForDay(plan, date, {
+    const updated = addExerciseForDay(plan, date, 'main', {
       exerciseId: exercise.id, sets: 2, target: { mode: 'duration', durationSeconds: 30 }, restSeconds: 0,
     }, () => 'extra-' + ++id)
     expect(plan.overrides).toEqual([])
@@ -115,6 +116,21 @@ describe('adding an exercise for one day', () => {
     })
   })
 
+  it.each(['warmup', 'cooldown'] as const)('appends at the end of %s in the next session', (phase) => {
+    const { plan, exercise, template, item } = fixture()
+    template.phases[phase].push({ ...item, id: 'existing-' + phase })
+    const date = '2026-12-09'
+    let id = 0
+    const updated = addExerciseForDay(plan, date, phase, {
+      exerciseId: exercise.id, sets: 2, target: { mode: 'reps', reps: 6 }, restSeconds: 0,
+    }, () => 'extra-' + ++id)
+
+    const session = startSession(updated, new Date(date + 'T01:00:00Z'), 'extra-session')
+    expect(session.snapshot.phases[phase].map(({ sets }) => sets)).toEqual([1, 2])
+    expect(session.snapshot.phases.main).toHaveLength(1)
+    expect(template.phases[phase]).toHaveLength(1)
+  })
+
   it('starts a one-exercise plan on a rest day and rejects an invalid prescription', () => {
     const { plan, exercise } = fixture()
     const date = '2026-12-09'
@@ -122,10 +138,10 @@ describe('adding an exercise for one day', () => {
     let id = 0
     const nextId = () => 'extra-' + ++id
     const input = { exerciseId: exercise.id, sets: 1, target: { mode: 'reps' as const, reps: 6 }, restSeconds: 0 }
-    const updated = addExerciseForDay(plan, date, input, nextId)
+    const updated = addExerciseForDay(plan, date, 'main', input, nextId)
     expect(updated.overrides).toEqual([{ date, assignment: { kind: 'template', templateId: 'extra-1' } }])
     expect(updated.templates[1]?.phases.main).toHaveLength(1)
-    expect(() => addExerciseForDay(plan, date, { ...input, sets: 0 }, nextId)).toThrow('จำนวนเซ็ต')
+    expect(() => addExerciseForDay(plan, date, 'main', { ...input, sets: 0 }, nextId)).toThrow('จำนวนเซ็ต')
     expect(plan.overrides).toEqual([{ date, assignment: { kind: 'rest' } }])
   })
 })

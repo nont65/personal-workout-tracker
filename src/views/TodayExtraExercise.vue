@@ -2,12 +2,15 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, nextTick, ref } from 'vue'
 import { useWorkout } from '../composables/workout'
+import { phases, type Phase } from '../domain/types'
+import { phaseNames } from './workout-labels'
 
 const props = defineProps<{ date: string }>()
 const { state, save, saving } = useWorkout()
 const exercises = computed(() => state.value?.plan?.exercises ?? [])
 const open = ref(false)
 const exerciseId = ref('')
+const phase = ref<Phase>('main')
 const sets = ref(1)
 const reps = ref(1)
 const seconds = ref(30)
@@ -18,6 +21,7 @@ const feedback = ref('')
 async function show() {
   open.value = true
   feedback.value = ''
+  phase.value = 'main'
   await nextTick()
   selection.value?.focus()
 }
@@ -28,11 +32,12 @@ async function submit() {
   const target = mode.value === 'reps'
     ? { mode: 'reps' as const, reps: reps.value }
     : { mode: 'duration' as const, durationSeconds: seconds.value }
+  const selectedPhase = phase.value
   if (await save({
-    kind: 'add-today-exercise', date: props.date,
+    kind: 'add-today-exercise', date: props.date, phase: selectedPhase,
     exercise: { exerciseId: exercise.id, sets: sets.value, target, restSeconds: 0 },
   })) {
-    feedback.value = `เพิ่ม ${exercise.name} ในแผนวันนี้แล้ว`
+    feedback.value = `เพิ่ม ${exercise.name} ใน${phaseNames[selectedPhase]}ของวันนี้แล้ว`
     exerciseId.value = ''
     open.value = false
   }
@@ -45,12 +50,16 @@ async function submit() {
       type="button" :disabled="saving" @click="show">เพิ่มท่าเฉพาะวันนี้</UButton>
     <form v-else class="empty-state" aria-label="เพิ่มท่าเฉพาะวันนี้" @submit.prevent="submit">
       <h2>เพิ่มท่าเฉพาะวันนี้</h2>
-      <p>เพิ่มท้ายช่วงหลักของแผนวันนี้</p>
       <fieldset v-if="exercises.length" class="today-extra-fields" :disabled="saving">
         <label class="plan-field">เลือกท่า
           <select ref="selection" v-model="exerciseId" required>
             <option value="" disabled>เลือกจากคลัง</option>
             <option v-for="exercise in exercises" :key="exercise.id" :value="exercise.id">{{ exercise.name }}</option>
+          </select>
+        </label>
+        <label class="plan-field">ช่วงออกกำลังกาย
+          <select v-model="phase">
+            <option v-for="option in phases" :key="option" :value="option">{{ phaseNames[option] }}</option>
           </select>
         </label>
         <label class="plan-field">จำนวนเซ็ต

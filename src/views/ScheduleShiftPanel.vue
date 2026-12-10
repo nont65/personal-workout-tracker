@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, nextTick, ref, useId } from 'vue'
 import { useWorkout } from '../composables/workout'
@@ -84,7 +85,7 @@ async function confirm() {
         </div>
       </fieldset>
 
-      <p v-if="preview.message" role="status">{{ preview.message }}</p>
+      <UAlert v-if="preview.message" role="status" variant="soft" color="warning" :title="preview.message" />
       <template v-if="preview.result && state?.plan">
         <table class="schedule-shift-table" aria-label="แผนก่อนและหลังเลื่อน">
           <thead><tr><th scope="col">วันที่</th><th scope="col">แผนเดิม</th><th scope="col">หลังเลื่อน</th></tr></thead>
@@ -108,10 +109,9 @@ async function confirm() {
             </li>
           </ul>
         </details>
-        <p v-if="preview.result.conflicts.length" role="alert">
-          เลื่อนไม่ได้เพราะมีเซสชันค้างหรือประวัติวันที่
-          {{ preview.result.conflicts.map(formatPlanDate).join(', ') }}
-        </p>
+        <UAlert v-if="preview.result.conflicts.length" role="alert" variant="soft" color="warning"
+          title="เลื่อนไม่ได้เพราะมีเซสชันค้างหรือประวัติ"
+          :description="preview.result.conflicts.map(formatPlanDate).join(', ')" />
       </template>
       <div class="schedule-shift-actions">
         <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="close">ยกเลิก</UButton>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
+import DurationInput from '../components/DurationInput.vue'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { revealInvalidField, useFormDraft } from '../composables/form-draft'
@@ -84,10 +86,11 @@ async function submit() {
   <p v-if="missing">ไม่พบเทมเพลตนี้</p>
   <form v-else class="library-form library-editor" :inert="saving" @invalid.capture="revealInvalidField" @submit.prevent="submit">
     <p v-if="draft.archived">เทมเพลตนี้พักใช้แล้ว</p>
-    <div v-if="conflict" role="status">
-      รายการนี้เปลี่ยนหรือถูกลบในอีกแท็บ
-      <UButton color="neutral" variant="outline" v-if="latest" type="button" @click="useLatest">โหลดรายการล่าสุด</UButton>
-    </div>
+    <UAlert v-if="conflict" role="status" variant="soft" color="warning" title="รายการนี้เปลี่ยนหรือถูกลบในอีกแท็บ">
+      <template #actions>
+        <UButton color="neutral" variant="outline" v-if="latest" type="button" @click="useLatest">โหลดรายการล่าสุด</UButton>
+      </template>
+    </UAlert>
     <label>ชื่อเทมเพลต <UInput v-model="draft.name" required class="field-control" /></label>
     <UButton v-if="!exercises.length" :to="{ name: 'exercise-new' }" variant="soft" icon="i-lucide-plus">เพิ่มท่าในคลัง</UButton>
     <details v-for="phase in phases" :key="phase" class="empty-state template-phase ui-disclosure">
@@ -113,13 +116,9 @@ async function submit() {
           </label>
           <label>จำนวนเซ็ต <input v-model.number="item.sets" type="number" min="1" step="1" required></label>
           <label v-if="item.target.mode === 'reps'">จำนวนครั้ง <input v-model.number="item.target.reps" type="number" min="1" step="1" required></label>
-          <label v-if="item.target.mode !== 'reps'">
-            เวลาเป้าหมาย (วินาที)
-            <input :value="item.target.durationSeconds" type="number" min="1" step="1" required
-              @input="item.target.durationSeconds = ($event.target as HTMLInputElement).value === '' ? undefined : ($event.target as HTMLInputElement).valueAsNumber">
-          </label>
-          <label>พักระหว่างเซ็ต (วินาที) <input v-model.number="item.restSeconds" type="number" min="0" step="1" required></label>
-          <label>พักก่อนท่าถัดไป (วินาที) <input :value="item.restAfterExerciseSeconds ?? 0" type="number" min="0" step="1" required @input="item.restAfterExerciseSeconds = ($event.target as HTMLInputElement).valueAsNumber"></label>
+          <DurationInput v-if="item.target.mode !== 'reps'" v-model="item.target.durationSeconds" label="เวลาเป้าหมาย" positive />
+          <DurationInput :model-value="item.restSeconds" label="พักระหว่างเซ็ต" @update:model-value="item.restSeconds = $event ?? 0" />
+          <DurationInput v-model="item.restAfterExerciseSeconds" label="พักก่อนท่าถัดไป" />
         </div>
         <details class="ui-disclosure prescription-extra">
           <summary>รายละเอียดเพิ่มเติม <span aria-hidden="true">⌄</span></summary>

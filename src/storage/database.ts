@@ -20,7 +20,7 @@ export interface WorkoutState {
 }
 
 export type WorkoutCommand =
-  | { kind: 'restore'; backup: BackupV1 }
+  | { kind: 'restore'; backup: BackupV1; mode: 'plan' | 'full' }
   | { kind: 'library'; action: LibraryCommand }
   | { kind: 'schedule'; action: ScheduleChange }
   | { kind: 'add-today-exercise'; date: LocalDate; phase: Phase; exercise: Omit<ExercisePrescription, 'id'> }
@@ -164,11 +164,17 @@ export function writeWorkoutState(
       planStore.put({ ...plan, settings: { ...plan.settings, ...command.preferences } }, singletonKey)
     } else if (command.kind === 'restore') {
       if (await requestResult(activeStore.get(singletonKey))) {
-        throw new BackupError('จบหรือยกเลิกเซสชันค้างก่อนกู้คืนข้อมูล')
+        throw new BackupError('จบหรือยกเลิกเซสชันค้างก่อนนำเข้าข้อมูล')
       }
-      planStore.put(command.backup.plan, singletonKey)
-      history.clear()
-      for (const entry of command.backup.history) history.add(entry)
+      if (command.mode === 'full') {
+        planStore.put(command.backup.plan, singletonKey)
+        history.clear()
+        for (const entry of command.backup.history) history.add(entry)
+      } else {
+        const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey))
+        const settings = plan?.settings ?? emptyPlan().settings
+        planStore.put({ ...command.backup.plan, settings }, singletonKey)
+      }
     } else {
       const active = await requestResult<ActiveSession | undefined>(activeStore.get(singletonKey))
       if (command.kind === 'start') {
@@ -180,7 +186,7 @@ export function writeWorkoutState(
         if (active?.id !== command.id) throw new StaleWorkoutState()
         switch (command.kind) {
           case 'log':
-            activeStore.put(logSet(active, command.position, command.actual), singletonKey)
+            activeStore.put(logSet(active, command.position, command.actual, Date.now()), singletonKey)
             break
           case 'skip-exercise':
             activeStore.put(skipExercise(active, command.position), singletonKey)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
@@ -6,6 +7,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { useScreenAwake } from '../composables/screen-awake'
 import { useSetTimer } from '../composables/set-timer'
+import DurationInput from '../components/DurationInput.vue'
 import { durationParts } from '../domain/duration-format'
 import { exerciseAt, exerciseProgress, validateActualSet, type HistoryEntry } from '../domain/session'
 import ExerciseProgress from './ExerciseProgress.vue'
@@ -13,7 +15,7 @@ import { phaseNames } from './workout-labels'
 
 const SessionMenu = defineAsyncComponent(() => import('./SessionMenu.vue'))
 const router = useRouter()
-const { state, saving, save, discard, restSeconds, controlRest, alertStatus } = useWorkout()
+const { state, saving, save, discard, restSeconds, controlRest, alertStatus, prepareWorkoutSound } = useWorkout()
 const active = computed(() => state.value?.active)
 const encouragements = [
   'วันนี้คุณให้เวลากับตัวเองแล้ว',
@@ -52,6 +54,15 @@ const position = computed(() => {
 const current = computed(() => position.value && active.value && exerciseAt(active.value.snapshot, position.value))
 const stepHeading = ref<HTMLElement>()
 const help = ref<HTMLDialogElement>()
+const helpOpen = ref(false)
+const previewFailed = ref(false)
+
+function openHelp() {
+  if (!help.value) return
+  previewFailed.value = false
+  help.value.showModal()
+  helpOpen.value = true
+}
 const reps = ref<number | ''>('')
 const recordedSeconds = ref<number>()
 const zone = ref<number | ''>('')
@@ -61,7 +72,11 @@ const targetReps = computed(() => {
   const target = current.value?.target
   return target && target.mode !== 'duration' ? target.reps : undefined
 })
-const hasHelp = computed(() => !!current.value && !!(current.value.instructions || current.value.exerciseNotes || current.value.prescriptionNotes || /^https:/i.test(current.value.mediaUrl ?? '')))
+const mediaUrl = computed(() => {
+  const url = current.value?.mediaUrl
+  return url && /^https:/i.test(url) ? url : undefined
+})
+const hasHelp = computed(() => !!(current.value?.instructions || current.value?.exerciseNotes || current.value?.prescriptionNotes || mediaUrl.value))
 const targetSeconds = computed(() => {
   const target = current.value?.target
   return target && target.mode !== 'reps' ? (target.durationSeconds ?? 0) : 0
@@ -73,7 +88,7 @@ const {
   recordedSeconds.value = seconds
   validation.value = ''
 })
-const setReadout = computed(() => durationParts(recordedSeconds.value ?? setSeconds.value))
+const setReadout = computed(() => durationParts(setSeconds.value))
 const restReadout = computed(() => durationParts(restSeconds.value))
 
 watch(stepKey, () => {
@@ -138,6 +153,9 @@ async function record() {
   }
   validation.value = validateActualSet(exercise, actual) ?? ''
   if (!validation.value) {
+    if (session.current.setNumber === exercise.sets && (exercise.restAfterExerciseSeconds ?? 0) > 0) {
+      prepareWorkoutSound()
+    }
     await save({ kind: 'log', id: session.id, position: session.current, actual })
   }
 }
@@ -184,7 +202,7 @@ async function cancel() {
   <template v-if="active">
     <p>{{ active.snapshot.templateName }}</p>
     <ExerciseProgress v-if="active.step !== 'readyToFinish'" :session="active" />
-    <p v-if="wakeLockMessage" role="status">{{ wakeLockMessage }}</p>
+    <UAlert v-if="wakeLockMessage" role="status" variant="soft" color="warning" :title="wakeLockMessage" />
     <form v-if="active.step === 'working' && current" class="empty-state workout-panel" novalidate @submit.prevent="record">
       <div class="ui-row workout-heading">
         <div>
@@ -193,16 +211,17 @@ async function cancel() {
           <p>เซ็ตที่ {{ active.current.setNumber }} จาก {{ current.sets }}</p>
         </div>
         <UButton v-if="hasHelp" type="button" variant="outline" icon="i-lucide-info" class="size-11 justify-center p-0"
-          aria-label="วิธีทำท่านี้" aria-haspopup="dialog" @click="help?.showModal()" />
+          aria-label="วิธีทำท่านี้" aria-haspopup="dialog" @click="openHelp" />
       </div>
-      <div v-if="targetSeconds > 0" class="workout-readout">
-        <p id="set-stopwatch-label">{{ recordedSeconds !== undefined ? 'เวลาที่ทำจริง' : setTimerStatus === 'idle' ? 'พร้อมจับเวลา' : setTimerStatus === 'paused' ? 'พักชั่วคราว' : 'เวลาที่เหลือ' }}</p>
-        <p :role="recordedSeconds === undefined ? 'timer' : 'status'" aria-labelledby="set-stopwatch-label">
+      <div v-if="targetSeconds > 0 && recordedSeconds === undefined" class="workout-readout">
+        <p id="set-stopwatch-label">{{ setTimerStatus === 'idle' ? 'พร้อมจับเวลา' : setTimerStatus === 'paused' ? 'พักชั่วคราว' : 'เวลาที่เหลือ' }}</p>
+        <p role="timer" aria-labelledby="set-stopwatch-label">
           <span class="workout-number block">{{ setReadout.value }}</span>
           <span class="mt-1 block">{{ setReadout.unit }}</span>
         </p>
       </div>
-      <div v-else-if="targetReps !== undefined" class="workout-readout">
+      <DurationInput v-if="recordedSeconds !== undefined" v-model="recordedSeconds" label="เวลาที่ทำจริง" positive />
+      <div v-if="targetReps !== undefined" class="workout-readout">
         <label for="actual-reps">จำนวนครั้งที่ทำจริง</label>
         <div class="rep-controls">
           <UButton type="button" variant="outline" icon="i-lucide-minus" aria-label="ลดจำนวนครั้ง" :disabled="saving || reps === 1" @click="adjustReps(-1)" />
@@ -211,7 +230,7 @@ async function cancel() {
         </div>
         <p>ครั้ง</p>
       </div>
-      <p v-else>กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง</p>
+      <p v-if="targetReps === undefined && targetSeconds <= 0">กำหนดเวลาเป้าหมายในเทมเพลต แล้วเริ่มเซสชันใหม่เพื่อใช้ตัวนับถอยหลัง</p>
       <template v-if="current.kind === 'cardio'">
         <label for="actual-zone">โซนหัวใจ (เว้นได้)</label>
         <p v-if="current.preferredZones" id="preferred-zones">โซนแนะนำ {{ current.preferredZones.min }}–{{ current.preferredZones.max }}</p>
@@ -220,7 +239,7 @@ async function cancel() {
           <option v-for="value in 5" :key="value" :value="value">{{ value }}</option>
         </select>
       </template>
-      <p v-if="validation" role="alert">{{ validation }}</p>
+      <UAlert v-if="validation" role="alert" variant="soft" color="error" :title="validation" />
       <div class="workout-card-actions">
         <div class="workout-primary-row">
           <UButton v-if="current.target.mode === 'reps' || recordedSeconds !== undefined" id="save-set" block icon="i-lucide-check" type="submit" :disabled="saving">บันทึกเซ็ต</UButton>
@@ -239,14 +258,14 @@ async function cancel() {
           <span class="mt-1 block">{{ restReadout.unit }}</span>
         </p>
       </div>
-      <p v-if="active.timer.status === 'completed' && alertStatus" role="status">{{ alertStatus }}</p>
+      <UAlert v-if="active.timer.status === 'completed' && alertStatus" role="status" variant="soft" color="warning" :title="alertStatus" />
       <div class="ui-row workout-next">
         <div>
           <p>ถัดไป <strong>{{ current.name }}</strong></p>
           <p class="workout-next-set">เซ็ตที่ {{ active.next.setNumber }} จาก {{ current.sets }}</p>
         </div>
         <UButton v-if="hasHelp" type="button" variant="outline" icon="i-lucide-info" class="size-11 justify-center p-0"
-          aria-label="วิธีทำท่าถัดไป" aria-haspopup="dialog" @click="help?.showModal()" />
+          aria-label="วิธีทำท่าถัดไป" aria-haspopup="dialog" @click="openHelp" />
       </div>
       <div class="workout-actions">
         <UButton block type="button" :icon="restIcons[active.timer.status]" :disabled="saving" @click="useRestPrimary">{{ active.timer.status === 'completed' && active.restKind === 'exercise' ? 'ไปท่าถัดไป' : restPrimary[active.timer.status] }}</UButton>
@@ -270,8 +289,8 @@ async function cancel() {
         <UButton block icon="i-lucide-check" type="button" :disabled="saving" @click="finish('completed')">บันทึกและจบการออกกำลังกาย</UButton>
       </div>
     </template>
-    <p v-else role="alert">ไม่พบรายละเอียดของเซ็ตที่กำลังทำ</p>
-    <dialog v-if="current" ref="help" class="ui-dialog" aria-labelledby="exercise-help-title">
+    <UAlert v-else role="alert" variant="soft" color="error" title="ไม่พบรายละเอียดของเซ็ตที่กำลังทำ" />
+    <dialog v-if="current" ref="help" class="ui-dialog" aria-labelledby="exercise-help-title" @close="helpOpen = false">
       <div class="ui-row">
         <h2 id="exercise-help-title">วิธีทำ {{ current.name }}</h2>
         <UButton type="button" icon="i-lucide-x" variant="ghost" aria-label="ปิด" autofocus @click="help?.close()" />
@@ -279,7 +298,12 @@ async function cancel() {
       <p v-if="current.instructions" class="workout-copy">{{ current.instructions }}</p>
       <p v-if="current.exerciseNotes" class="workout-copy">{{ current.exerciseNotes }}</p>
       <p v-if="current.prescriptionNotes" class="workout-copy">{{ current.prescriptionNotes }}</p>
-      <a v-if="current.mediaUrl && /^https:/i.test(current.mediaUrl)" :href="current.mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
+      <template v-if="helpOpen && mediaUrl">
+        <img v-if="!previewFailed" :key="mediaUrl" :src="mediaUrl" :alt="`รูปตัวอย่างท่า ${current.name}`"
+          referrerpolicy="no-referrer" class="exercise-preview" @error="previewFailed = true">
+        <UAlert v-else role="status" variant="soft" color="neutral" title="แสดงรูปตัวอย่างจากลิงก์นี้ไม่ได้" />
+        <a :href="mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
+      </template>
     </dialog>
 
 

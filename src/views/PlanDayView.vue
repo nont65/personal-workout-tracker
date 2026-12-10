@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -115,8 +116,8 @@ async function submit() {
           <option v-for="template in templates" :key="template.id" :value="'template:' + template.id">{{ template.name }}</option>
         </select>
       </label>
-      <p v-if="draft.kind === 'clear' && !hasOverride" role="status">วันนี้ไม่มีแผนเฉพาะวันให้ล้างแล้ว</p>
-      <p v-if="preview.message" role="status">{{ preview.message }}</p>
+      <UAlert v-if="draft.kind === 'clear' && !hasOverride" role="status" variant="soft" color="neutral" title="วันนี้ไม่มีแผนเฉพาะวันให้ล้างแล้ว" />
+      <UAlert v-if="preview.message" role="status" variant="soft" color="warning" :title="preview.message" />
       <section v-if="after" class="empty-state">
         <h3>ผลหลังบันทึก</h3>
         <p v-if="current"><strong>{{ resolutionLabel(current) }} → {{ resolutionLabel(after) }}</strong></p>

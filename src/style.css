@@ -422,6 +422,13 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
 .ui-dialog::backdrop { background: #18243d80; }
 .ui-dialog :is(h2, label) { margin-block: 0.5rem; }
 .ui-dialog select { width: 100%; }
+.exercise-preview {
+  width: 100%;
+  max-height: min(40dvh, 20rem);
+  object-fit: contain;
+  margin-block: 0.75rem;
+  border-radius: 0.625rem;
+}
 .exercise-progress { margin-block: 0.875rem; color: var(--ui-text-muted); font-size: 0.875rem; }
 .exercise-progress strong { color: var(--ui-primary); font-variant-numeric: tabular-nums; }
 .exercise-progress progress {
@@ -586,7 +593,7 @@ main .ui-list-link {
   border-bottom: 1px solid var(--ui-border);
 }
 
-.schedule-shift-actions, .schedule-shift-result {
+.schedule-shift-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -595,4 +602,3 @@ main .ui-list-link {
 }
 
 .schedule-shift-result { margin-bottom: 0.75rem; }
-main .schedule-shift-result p { margin: 0; }

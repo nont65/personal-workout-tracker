@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref, shallowRef } from 'vue'
 import { trackFormDraft } from '../composables/form-draft'
@@ -67,20 +68,26 @@ async function selectFile(event: Event) {
 
 function cancelPreview() {
   preview.value = undefined
-  status.value = 'ยกเลิกการกู้คืนแล้ว'
+  status.value = 'ยกเลิกการนำเข้าแล้ว'
 }
 
-async function restore() {
+async function restore(mode: 'plan' | 'full') {
   const pending = preview.value
   if (!pending || saving.value || state.value?.active) return
-  if (!window.confirm('แทนที่แผน คลัง การตั้งค่า และประวัติในเครื่องนี้ด้วยข้อมูลในไฟล์หรือไม่ การแก้ไขที่ยังไม่ได้บันทึกในหน้านี้จะถูกล้างด้วย')) return
+
+  const confirmation = mode === 'plan'
+    ? 'แทนที่ตารางฝึก เทมเพลต และคลังท่าด้วยข้อมูลในไฟล์หรือไม่ ประวัติและการตั้งค่าในเครื่องจะยังอยู่'
+    : 'แทนที่แผน คลัง การตั้งค่า และประวัติในเครื่องนี้ด้วยข้อมูลในไฟล์หรือไม่ การแก้ไขที่ยังไม่ได้บันทึกในหน้านี้จะถูกล้างด้วย'
+  if (!window.confirm(confirmation)) return
 
   error.value = ''
   status.value = ''
-  if (await save({ kind: 'restore', backup: pending.backup }, pending.revision)) {
+  if (await save({ kind: 'restore', backup: pending.backup, mode }, pending.revision)) {
     preview.value = undefined
-    status.value = 'กู้คืนแผน การตั้งค่า และประวัติเรียบร้อยแล้ว'
-    emit('restored')
+    status.value = mode === 'plan'
+      ? 'นำเข้าแผนแล้ว ประวัติและการตั้งค่าเดิมยังอยู่'
+      : 'กู้คืนแผน การตั้งค่า และประวัติเรียบร้อยแล้ว'
+    if (mode === 'full') emit('restored')
     return
   }
 
@@ -97,29 +104,30 @@ async function restore() {
     <h2 id="backup-heading">สำรองและกู้คืนข้อมูล</h2>
     <p>ไฟล์ JSON มีแผน คลัง การตั้งค่า และประวัติที่บันทึกเสร็จแล้ว</p>
     <UButton block class="backup-action" color="neutral" variant="outline" icon="i-lucide-download" type="button" :disabled="exporting" @click="download">ส่งออกไฟล์สำรอง</UButton>
-    <label class="backup-file">กู้คืนจากไฟล์สำรอง JSON
+    <label class="backup-file">นำเข้าจากไฟล์ JSON
       <input type="file" accept=".json,application/json" :disabled="reading || saving" @change="selectFile">
     </label>
-    <p v-if="reading" role="status">กำลังตรวจไฟล์สำรอง…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="status" role="status">{{ status }}</p>
+    <UAlert v-if="reading" role="status" variant="soft" color="neutral" title="กำลังตรวจไฟล์สำรอง…" />
+    <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
+    <UAlert v-if="status" role="status" variant="soft" color="neutral" :title="status" />
     <section v-if="preview" class="backup-preview" aria-labelledby="backup-preview-heading">
-      <h3 id="backup-preview-heading">ตรวจข้อมูลก่อนกู้คืน</h3>
+      <h3 id="backup-preview-heading">ตรวจข้อมูลก่อนนำเข้า</h3>
       <p class="backup-filename">{{ preview.fileName }}</p>
       <p>ส่งออกเมื่อ <time :datetime="preview.backup.exportedAt">{{ formatTime.format(new Date(preview.backup.exportedAt)) }}</time></p>
       <ul>
         <li>ท่าออกกำลังกาย {{ preview.backup.plan.exercises.length }} รายการ</li>
         <li>เทมเพลต {{ preview.backup.plan.templates.length }} รายการ</li>
-        <li>ประวัติ {{ preview.backup.history.length }} รายการ</li>
+        <li>ประวัติในไฟล์ {{ preview.backup.history.length }} รายการ</li>
       </ul>
-      <p>การกู้คืนจะแทนที่แผน คลัง การตั้งค่า และประวัติในเครื่องนี้ทั้งหมด กดส่งออกด้านบนเพื่อเก็บข้อมูลปัจจุบันไว้ก่อนได้ค่ะ</p>
+      <p>นำเข้าเฉพาะแผนจะแทนที่ตารางฝึก เทมเพลต และคลังท่า โดยเก็บประวัติและการตั้งค่าในเครื่องไว้ การกู้คืนทั้งชุดจะแทนที่ข้อมูลทั้งหมด รวมถึงประวัติและการตั้งค่า</p>
       <p v-if="state?.active">
-        จบหรือยกเลิกเซสชันค้างก่อนกู้คืนข้อมูล
+        จบหรือยกเลิกเซสชันค้างก่อนนำเข้าข้อมูล
         <RouterLink :to="{ name: 'today' }">กลับหน้าวันนี้</RouterLink>
       </p>
       <div class="library-actions">
-        <UButton color="error" type="button" :disabled="saving || !!state?.active" @click="restore">กู้คืนและแทนที่ข้อมูล</UButton>
-        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="cancelPreview">ยกเลิกการกู้คืน</UButton>
+        <UButton type="button" :disabled="saving || !!state?.active" @click="restore('plan')">นำเข้าเฉพาะแผน</UButton>
+        <UButton color="error" variant="outline" type="button" :disabled="saving || !!state?.active" @click="restore('full')">กู้คืนทั้งชุด</UButton>
+        <UButton color="neutral" variant="ghost" type="button" :disabled="saving" @click="cancelPreview">ยกเลิก</UButton>
       </div>
     </section>
   </section>

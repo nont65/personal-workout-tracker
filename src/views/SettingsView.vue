@@ -6,19 +6,19 @@ import { computed, ref } from 'vue'
 import { useFormDraft } from '../composables/form-draft'
 import { playRestSound, prepareRestSound, supportsRestSound, supportsRestVibration } from '../composables/rest-alerts'
 import { useWorkout } from '../composables/workout'
+import { emptyPlan } from '../domain/library'
 import { PLAN_TIME_ZONE } from '../domain/local-date'
 import BackupPanel from './BackupPanel.vue'
 
 const { state, save, saving } = useWorkout()
+const defaultSettings = emptyPlan().settings
 const saved = computed(() => {
-  const settings = state.value?.plan?.settings
-  if (!settings) return
-  const { keepScreenAwake, soundEnabled, vibrationEnabled } = settings
+  const { keepScreenAwake, soundEnabled, vibrationEnabled } = state.value?.plan?.settings ?? defaultSettings
   return { keepScreenAwake, soundEnabled, vibrationEnabled }
 })
 const { draft, conflict, markSaved, payload, useLatest } = useFormDraft(
   () => saved.value,
-  () => ({ keepScreenAwake: false, soundEnabled: false, vibrationEnabled: false }),
+  () => saved.value,
 )
 const soundSupported = supportsRestSound()
 const vibrationSupported = supportsRestVibration()

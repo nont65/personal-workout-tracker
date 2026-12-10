@@ -145,24 +145,27 @@ function requireWorking(session: ActiveSession, position: SetPosition): asserts 
   }
 }
 
-function beforeSet(data: SessionData, next: SetPosition, seconds: number, restKind: 'set' | 'exercise'): ActiveSession {
-  return seconds > 0
-    ? { ...data, step: 'rest', next, restKind, timer: { status: 'idle', durationMs: seconds * 1000 } }
-    : { ...data, step: 'working', current: next }
+function beforeSet(data: SessionData, next: SetPosition, seconds: number, restKind: 'set' | 'exercise', now?: number): ActiveSession {
+  if (seconds <= 0) return { ...data, step: 'working', current: next }
+  const idle: RestTimer = { status: 'idle', durationMs: seconds * 1000 }
+  const timer = now === undefined ? idle : changeRestTimer(idle, {
+    kind: 'start', now, runId: `exercise-rest-${data.results.length}`,
+  })
+  return { ...data, step: 'rest', next, restKind, timer }
 }
 
-function afterExercise(data: SessionData, position: SetPosition, restSeconds = 0): ActiveSession {
+function afterExercise(data: SessionData, position: SetPosition, rest?: { seconds: number; now: number }): ActiveSession {
   const remainingPhases = phases.slice(phases.indexOf(position.phase))
   for (const phase of remainingPhases) {
     const items = data.snapshot.phases[phase]
     const index = phase === position.phase ? items.findIndex((item) => item.itemId === position.itemId) + 1 : 0
     const next = items[index]
-    if (next) return beforeSet(data, { phase, itemId: next.itemId, setNumber: 1 }, restSeconds, 'exercise')
+    if (next) return beforeSet(data, { phase, itemId: next.itemId, setNumber: 1 }, rest?.seconds ?? 0, 'exercise', rest?.now)
   }
   return { ...data, step: 'readyToFinish' }
 }
 
-export function logSet(session: ActiveSession, position: SetPosition, actual: ActualSet): ActiveSession {
+export function logSet(session: ActiveSession, position: SetPosition, actual: ActualSet, now: number): ActiveSession {
   requireWorking(session, position)
   const item = exerciseAt(session.snapshot, position)
   if (!item) throw new SessionError('ไม่พบรายละเอียดของเซ็ตที่กำลังทำ')
@@ -177,7 +180,7 @@ export function logSet(session: ActiveSession, position: SetPosition, actual: Ac
     ...(actualDurationSeconds === undefined ? {} : { actualDurationSeconds }),
     ...(heartRateZone === undefined ? {} : { heartRateZone: heartRateZone as HeartRateZone }),
   }]
-  if (current.setNumber === item.sets) return afterExercise(data, current, item.restAfterExerciseSeconds)
+  if (current.setNumber === item.sets) return afterExercise(data, current, { seconds: item.restAfterExerciseSeconds ?? 0, now })
 
   const next = { ...current, setNumber: current.setNumber + 1 }
   return beforeSet(data, next, item.restSeconds, 'set')

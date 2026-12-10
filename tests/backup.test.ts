@@ -21,12 +21,12 @@ function fullFile() {
   const active = startSession(plan, now, 'completed')
   const warmup = logSet(active, { phase: 'warmup', itemId: 'elliptical-warmup', setNumber: 1 }, {
     actualDurationSeconds: 25,
-  })
+  }, +now)
   const main = logSet(warmup, { phase: 'main', itemId: 'elliptical-main', setNumber: 1 }, {
     actualDurationSeconds: 110, heartRateZone: 3,
-  })
+  }, +now)
   const done = skipExercise(main, { phase: 'cooldown', itemId: 'elliptical-cooldown', setNumber: 1 })
-  const legacy = finishSession(logSet(startSession(createExamplePlan(), now, 'legacy'), repsPosition, { actualReps: 4 }), later)
+  const legacy = finishSession(logSet(startSession(createExamplePlan(), now, 'legacy'), repsPosition, { actualReps: 4 }, +now), later)
   const early = finishSession(startSession(createExamplePlan(), now, 'early'), later, 'endedEarly')
   return createBackup(plan, [finishSession(done, later), legacy, early], later)
 }
@@ -36,7 +36,7 @@ describe('backup v1', () => {
     const plan = createExamplePlan()
     plan.templates[0]!.phases.main[0]!.target = { mode: 'duration' }
     const session = startSession(plan, now, 'untimed-target')
-    const entry = finishSession(logSet(session, repsPosition, { actualDurationSeconds: 135 }), later)
+    const entry = finishSession(logSet(session, repsPosition, { actualDurationSeconds: 135 }, +now), later)
     const parsed = restore(createBackup(plan, [entry], later))
     expect(parsed.plan.templates[0]?.phases.main[0]?.target).toEqual({ mode: 'duration' })
     expect(parsed.history[0]?.results[0]).toMatchObject({ actualDurationSeconds: 135 })

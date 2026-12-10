@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
+import DurationInput from '../components/DurationInput.vue'
 import { computed, nextTick, ref } from 'vue'
 import { useWorkout } from '../composables/workout'
 import { phases, type Phase } from '../domain/types'
@@ -13,7 +15,7 @@ const exerciseId = ref('')
 const phase = ref<Phase>('main')
 const sets = ref(1)
 const reps = ref(1)
-const seconds = ref(30)
+const seconds = ref<number | undefined>(30)
 const mode = ref<'reps' | 'duration'>('reps')
 const selection = ref<HTMLSelectElement>()
 const feedback = ref('')
@@ -74,9 +76,7 @@ async function submit() {
         <label v-if="mode === 'reps'" class="plan-field">จำนวนครั้งต่อเซ็ต
           <input v-model.number="reps" type="number" min="1" step="1" required>
         </label>
-        <label v-else class="plan-field">วินาทีต่อเซ็ต
-          <input v-model.number="seconds" type="number" min="1" step="1" required>
-        </label>
+        <DurationInput v-else v-model="seconds" label="เวลาต่อเซ็ต" positive />
       </fieldset>
       <p v-else>เพิ่มท่าใน <RouterLink :to="{ name: 'exercises' }">คลังท่า</RouterLink> ก่อนค่ะ</p>
       <div class="schedule-shift-actions">
@@ -84,7 +84,7 @@ async function submit() {
         <UButton v-if="exercises.length" type="submit" :disabled="saving || !exerciseId">เพิ่มในแผนวันนี้</UButton>
       </div>
     </form>
-    <p v-if="feedback" role="status">{{ feedback }}</p>
+    <UAlert v-if="feedback" role="status" variant="soft" color="success" :title="feedback" />
   </section>
 </template>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import USwitch from '@nuxt/ui/components/Switch.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref } from 'vue'
@@ -49,10 +50,11 @@ async function testSound() {
   <h1>ตั้งค่า</h1>
   <p>เขตเวลาแผน {{ PLAN_TIME_ZONE }}</p>
   <form class="library-form" :inert="saving" @submit.prevent="savePreferences">
-    <div v-if="conflict" role="status">
-      การตั้งค่าเปลี่ยนในอีกแท็บ
-      <UButton color="neutral" variant="outline" type="button" @click="useLatest">โหลดการตั้งค่าล่าสุด</UButton>
-    </div>
+    <UAlert v-if="conflict" role="status" variant="soft" color="warning" title="การตั้งค่าเปลี่ยนในอีกแท็บ">
+      <template #actions>
+        <UButton color="neutral" variant="outline" type="button" @click="useLatest">โหลดการตั้งค่าล่าสุด</UButton>
+      </template>
+    </UAlert>
     <section class="empty-state preferences">
       <h2>ระหว่างฝึก</h2>
       <USwitch v-model="draft.keepScreenAwake" label="ค้างหน้าจอขณะออกกำลังกาย" class="preference" />
@@ -65,6 +67,6 @@ async function testSound() {
       <UButton block type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
     </section>
   </form>
-  <p v-if="status" role="status">{{ status }}</p>
+  <UAlert v-if="status" role="status" variant="soft" color="neutral" :title="status" />
   <BackupPanel @restored="refreshSettings" />
 </template>

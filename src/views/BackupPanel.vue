@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref, shallowRef } from 'vue'
 import { trackFormDraft } from '../composables/form-draft'
@@ -100,9 +101,9 @@ async function restore() {
     <label class="backup-file">กู้คืนจากไฟล์สำรอง JSON
       <input type="file" accept=".json,application/json" :disabled="reading || saving" @change="selectFile">
     </label>
-    <p v-if="reading" role="status">กำลังตรวจไฟล์สำรอง…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="status" role="status">{{ status }}</p>
+    <UAlert v-if="reading" role="status" variant="soft" color="neutral" title="กำลังตรวจไฟล์สำรอง…" />
+    <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
+    <UAlert v-if="status" role="status" variant="soft" color="neutral" :title="status" />
     <section v-if="preview" class="backup-preview" aria-labelledby="backup-preview-heading">
       <h3 id="backup-preview-heading">ตรวจข้อมูลก่อนกู้คืน</h3>
       <p class="backup-filename">{{ preview.fileName }}</p>

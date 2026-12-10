@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UApp from '@nuxt/ui/components/App.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import { th } from '@nuxt/ui/locale'
@@ -44,10 +45,10 @@ onMounted(load)
     </header>
     <main class="shell" :class="{ 'workout-shell': $route.name === 'workout' }">
       <section v-if="enabled && (update || updateError) && (!postponed || $route.name === 'settings')" class="empty-state pwa-notice" aria-label="อัปเดตแอป">
-        <p v-if="update" role="status">{{ update === 'waiting' ? 'มีเวอร์ชันใหม่พร้อมอัปเดต' : 'เวอร์ชันใหม่พร้อมเปิดใช้ในแท็บนี้' }}</p>
+        <UAlert v-if="update" role="status" variant="soft" color="info" :title="update === 'waiting' ? 'มีเวอร์ชันใหม่พร้อมอัปเดต' : 'เวอร์ชันใหม่พร้อมเปิดใช้ในแท็บนี้'" />
         <p v-if="state?.active">จบหรือยกเลิกเซสชันค้างก่อนอัปเดต</p>
         <p v-else-if="dirtyDraft">บันทึกหรือทิ้งการแก้ไขในหน้านี้ก่อนอัปเดต</p>
-        <p v-if="updateError" role="alert">{{ updateError }}</p>
+        <UAlert v-if="updateError" role="alert" variant="soft" color="error" :title="updateError" />
         <div v-if="update" class="library-actions">
           <UButton type="button" :disabled="applying || saving || loading || dirtyDraft" @click="applyUpdate">
             {{ applying ? 'กำลังอัปเดต…' : update === 'waiting' ? 'อัปเดตตอนนี้' : 'เปิดเวอร์ชันใหม่' }}
@@ -59,13 +60,15 @@ onMounted(load)
         <p role="status">{{ offline === 'ready' ? 'พร้อมใช้ออฟไลน์' : offline === 'preparing' ? 'กำลังเตรียมไฟล์สำหรับใช้ออฟไลน์' : 'เตรียมใช้ออฟไลน์ไม่สำเร็จ' }}</p>
         <p>{{ installHelp }}</p>
       </section>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
       <p v-if="loading" role="status">กำลังโหลดข้อมูล…</p>
       <template v-else-if="state">
-        <div v-if="canUndoShift && ['today', 'plan', 'plan-day'].includes(String($route.name))" class="empty-state ui-row schedule-shift-result">
-          <p role="status">เลื่อนแผนแล้ว</p>
-          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="undoScheduleShift">ย้อนการเลื่อน</UButton>
-        </div>
+        <UAlert v-if="canUndoShift && ['today', 'plan', 'plan-day'].includes(String($route.name))"
+          role="status" variant="soft" color="success" title="เลื่อนแผนแล้ว" orientation="horizontal" class="schedule-shift-result">
+          <template #actions>
+            <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="undoScheduleShift">ย้อนการเลื่อน</UButton>
+          </template>
+        </UAlert>
         <RouterView :key="$route.path" />
       </template>
       <UButton color="neutral" variant="outline" v-else type="button" @click="load">ลองโหลดใหม่</UButton>

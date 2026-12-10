@@ -180,7 +180,7 @@ export function writeWorkoutState(
         if (active?.id !== command.id) throw new StaleWorkoutState()
         switch (command.kind) {
           case 'log':
-            activeStore.put(logSet(active, command.position, command.actual), singletonKey)
+            activeStore.put(logSet(active, command.position, command.actual, Date.now()), singletonKey)
             break
           case 'skip-exercise':
             activeStore.put(skipExercise(active, command.position), singletonKey)

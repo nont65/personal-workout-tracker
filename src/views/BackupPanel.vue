@@ -126,9 +126,9 @@ async function restore(mode: 'plan' | 'full', event: MouseEvent) {
     <label class="backup-file">นำเข้าจากไฟล์ JSON
       <input ref="fileInput" type="file" accept=".json,application/json" :disabled="reading || saving" @change="selectFile">
     </label>
-    <UAlert v-if="reading" role="status" variant="soft" color="neutral" title="กำลังตรวจไฟล์สำรอง…" />
-    <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
-    <UAlert v-if="status" role="status" variant="soft" color="neutral" :title="status" />
+    <UAlert v-if="reading" class="mt-3" role="status" variant="soft" color="neutral" title="กำลังตรวจไฟล์สำรอง…" />
+    <UAlert v-if="error" class="mt-3" role="alert" variant="soft" color="error" :title="error" />
+    <UAlert v-if="status" class="mt-3" role="status" variant="soft" color="neutral" :title="status" />
     <section v-if="preview" class="backup-preview" aria-labelledby="backup-preview-heading">
       <h3 id="backup-preview-heading" ref="previewHeading" tabindex="-1">ตรวจข้อมูลก่อนนำเข้า</h3>
       <p class="backup-filename">{{ preview.fileName }}</p>

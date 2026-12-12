@@ -38,11 +38,17 @@ function unattemptedLabel(done: number, total: number) {
         <summary>
           <span class="history-summary">
             <strong>{{ entry.snapshot.templateName }}</strong>
-            <UBadge :color="entry.outcome === 'endedEarly' ? 'warning' : 'success'" variant="soft">
+            <UBadge :color="entry.outcome === 'endedEarly' ? 'warning' : 'success'" variant="soft"
+              :class="entry.outcome === 'endedEarly' ? 'history-outcome-early' : 'history-outcome-completed'">
               {{ entry.outcome === 'endedEarly' ? 'จบก่อนกำหนด' : 'เสร็จแล้ว' }}
             </UBadge>
             <time :datetime="entry.finishedAt">{{ formatter.format(new Date(entry.finishedAt)) }}</time>
-            <small>เสร็จ {{ entry.progress.completed }} · ข้าม {{ entry.progress.skipped }}<template v-if="entry.progress.partial"> · ทำบางส่วน {{ entry.progress.partial }}</template> · ยังไม่ถึง {{ entry.progress.total - entry.progress.handled - entry.progress.partial }} ท่า</small>
+            <span class="history-counts">
+              <span>เสร็จ {{ entry.progress.completed }} ท่า</span>
+              <span>ข้าม {{ entry.progress.skipped }} ท่า</span>
+              <span v-if="entry.progress.partial">ทำบางส่วน {{ entry.progress.partial }} ท่า</span>
+              <span>ยังไม่ถึง {{ entry.progress.total - entry.progress.handled - entry.progress.partial }} ท่า</span>
+            </span>
           </span>
           <span aria-hidden="true">⌄</span>
         </summary>
@@ -54,11 +60,18 @@ function unattemptedLabel(done: number, total: number) {
             <h3>{{ item.name }}</h3>
             <ul>
               <li v-for="result in item.results" :key="result.setNumber">
-                เซ็ตที่ {{ result.setNumber }} · เป้าหมาย {{ formatTarget(item.target) }} ·
-                {{ result.status === 'done' ? 'ทำจริง ' : '' }}{{ formatSetResult(result) }}
+                <div class="history-set">
+                  <strong>เซ็ตที่ {{ result.setNumber }}</strong>
+                  <span>{{ result.status === 'done' ? 'ทำจริง ' : '' }}{{ formatSetResult(result) }}</span>
+                  <span class="history-target">เป้าหมาย {{ formatTarget(item.target) }}</span>
+                </div>
               </li>
               <li v-if="item.results.length < item.sets">
-                {{ unattemptedLabel(item.results.length, item.sets) }} · เป้าหมาย {{ formatTarget(item.target) }} · ยังทำไม่ถึง
+                <div class="history-set">
+                  <strong>{{ unattemptedLabel(item.results.length, item.sets) }}</strong>
+                  <span>ยังทำไม่ถึง</span>
+                  <span class="history-target">เป้าหมาย {{ formatTarget(item.target) }}</span>
+                </div>
               </li>
             </ul>
           </div>

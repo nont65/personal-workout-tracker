@@ -145,11 +145,11 @@ function requireWorking(session: ActiveSession, position: SetPosition): asserts 
   }
 }
 
-function beforeSet(data: SessionData, next: SetPosition, seconds: number, restKind: 'set' | 'exercise', now?: number): ActiveSession {
+function beforeSet(data: SessionData, next: SetPosition, seconds: number, restKind: 'set' | 'exercise', now: number): ActiveSession {
   if (seconds <= 0) return { ...data, step: 'working', current: next }
   const idle: RestTimer = { status: 'idle', durationMs: seconds * 1000 }
-  const timer = now === undefined ? idle : changeRestTimer(idle, {
-    kind: 'start', now, runId: `exercise-rest-${data.results.length}`,
+  const timer = changeRestTimer(idle, {
+    kind: 'start', now, runId: `${restKind}-rest-${data.results.length}`,
   })
   return { ...data, step: 'rest', next, restKind, timer }
 }
@@ -160,7 +160,11 @@ function afterExercise(data: SessionData, position: SetPosition, rest?: { second
     const items = data.snapshot.phases[phase]
     const index = phase === position.phase ? items.findIndex((item) => item.itemId === position.itemId) + 1 : 0
     const next = items[index]
-    if (next) return beforeSet(data, { phase, itemId: next.itemId, setNumber: 1 }, rest?.seconds ?? 0, 'exercise', rest?.now)
+    if (!next) continue
+    const nextPosition = { phase, itemId: next.itemId, setNumber: 1 }
+    return rest
+      ? beforeSet(data, nextPosition, rest.seconds, 'exercise', rest.now)
+      : { ...data, step: 'working', current: nextPosition }
   }
   return { ...data, step: 'readyToFinish' }
 }
@@ -183,7 +187,7 @@ export function logSet(session: ActiveSession, position: SetPosition, actual: Ac
   if (current.setNumber === item.sets) return afterExercise(data, current, { seconds: item.restAfterExerciseSeconds ?? 0, now })
 
   const next = { ...current, setNumber: current.setNumber + 1 }
-  return beforeSet(data, next, item.restSeconds, 'set')
+  return beforeSet(data, next, item.restSeconds, 'set', now)
 }
 
 export function skipExercise(session: ActiveSession, position: SetPosition): ActiveSession {

@@ -17,6 +17,7 @@ const sets = ref(1)
 const reps = ref(1)
 const seconds = ref<number | undefined>(30)
 const mode = ref<'reps' | 'duration'>('reps')
+const trigger = ref<{ $el: HTMLElement }>()
 const selection = ref<HTMLSelectElement>()
 const feedback = ref('')
 
@@ -26,6 +27,12 @@ async function show() {
   phase.value = 'main'
   await nextTick()
   selection.value?.focus()
+}
+
+async function close() {
+  open.value = false
+  await nextTick()
+  trigger.value?.$el.focus()
 }
 
 async function submit() {
@@ -41,14 +48,14 @@ async function submit() {
   })) {
     feedback.value = `เพิ่ม ${exercise.name} ใน${phaseNames[selectedPhase]}ของวันนี้แล้ว`
     exerciseId.value = ''
-    open.value = false
+    await close()
   }
 }
 </script>
 
 <template>
   <section class="schedule-shift">
-    <UButton v-if="!open" block color="neutral" variant="outline" icon="i-lucide-plus"
+    <UButton v-if="!open" ref="trigger" block color="neutral" variant="outline" icon="i-lucide-plus"
       type="button" :disabled="saving" @click="show">เพิ่มท่าเฉพาะวันนี้</UButton>
     <form v-else class="empty-state" aria-label="เพิ่มท่าเฉพาะวันนี้" @submit.prevent="submit">
       <h2>เพิ่มท่าเฉพาะวันนี้</h2>
@@ -80,7 +87,7 @@ async function submit() {
       </fieldset>
       <p v-else>เพิ่มท่าใน <RouterLink :to="{ name: 'exercises' }">คลังท่า</RouterLink> ก่อนค่ะ</p>
       <div class="schedule-shift-actions">
-        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="open = false">ยกเลิก</UButton>
+        <UButton color="neutral" variant="outline" type="button" :disabled="saving" @click="close">ยกเลิก</UButton>
         <UButton v-if="exercises.length" type="submit" :disabled="saving || !exerciseId">เพิ่มในแผนวันนี้</UButton>
       </div>
     </form>

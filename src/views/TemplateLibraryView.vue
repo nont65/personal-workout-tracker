@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, nextTick } from 'vue'
 import { useWorkout } from '../composables/workout'
+import { restorePageFocus, useConfirmation } from '../composables/confirmation'
 import { templateIsScheduled } from '../domain/library'
 import { phases, type WorkoutTemplate } from '../domain/types'
 
 const { state, save, saving } = useWorkout()
+const ask = useConfirmation()
 const plan = computed(() => state.value?.plan)
 const UDropdownMenu = defineAsyncComponent(() => import('@nuxt/ui/components/DropdownMenu.vue'))
 const rows = computed(() => plan.value?.templates.map(template => ({
@@ -32,11 +34,21 @@ function menuItems(template: WorkoutTemplate, inSchedule: boolean): DropdownMenu
 }
 
 async function remove(template: WorkoutTemplate, inSchedule: boolean) {
-  const message = inSchedule
-    ? `พักใช้ “${template.name}” หรือไม่ ตารางเดิมยังใช้ได้ และเทมเพลตนี้จะหายจากตัวเลือกเมื่อจัดแผนใหม่`
-    : `ลบ “${template.name}” หรือไม่`
-  if (window.confirm(message)) {
-    await save({ kind: 'library', action: { kind: 'remove-template', id: template.id } })
+  const trigger = document.getElementById('template-options-' + template.id) ?? undefined
+  const revision = state.value?.revision
+  const action = inSchedule ? 'พักใช้' : 'ลบ'
+  if (!await ask({
+    title: `${action} “${template.name}” หรือไม่`,
+    description: inSchedule
+      ? 'ตารางเดิมยังใช้ได้ และเทมเพลตนี้จะหายจากตัวเลือกเมื่อจัดแผนใหม่'
+      : 'แอปจะลบเทมเพลตนี้ออกจากคลัง ประวัติที่บันทึกไว้จะยังอยู่',
+    cancelLabel: 'เก็บเทมเพลตไว้',
+    confirmLabel: action + 'เทมเพลต',
+    destructive: !inSchedule,
+  }, trigger)) return
+  if (await save({ kind: 'library', action: { kind: 'remove-template', id: template.id } }, revision)) {
+    await nextTick()
+    restorePageFocus(trigger)
   }
 }
 </script>
@@ -62,7 +74,7 @@ async function remove(template: WorkoutTemplate, inSchedule: boolean) {
         <UDropdownMenu :items="menuItems(template, inSchedule)" :disabled="saving" :modal="false" :content="{ align: 'end' }"
           :ui="{ content: 'w-44 data-[state=closed]:animate-none', item: 'min-h-11 items-center' }">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="outline" type="button"
-            class="size-11 shrink-0 justify-center p-0" :aria-label="'ตัวเลือก ' + template.name" />
+            :id="'template-options-' + template.id" class="size-11 shrink-0 justify-center p-0" :aria-label="'ตัวเลือก ' + template.name" />
         </UDropdownMenu>
       </div>
     </li>

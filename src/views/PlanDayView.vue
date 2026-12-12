@@ -94,8 +94,8 @@ async function submit() {
   <h1>แก้แผนรายวัน</h1>
   <p v-if="!date">วันที่ในลิงก์ไม่ถูกต้อง</p>
   <template v-else>
-    <h2><time :datetime="date">{{ weekday && weekdayNames[weekday] }} {{ formatPlanDate(date) }}</time></h2>
-    <p v-if="current">แผนปัจจุบัน {{ resolutionLabel(current) }} <span v-if="sourceLabel(current)">· {{ sourceLabel(current) }}</span></p>
+    <h2 class="plan-display-heading"><time :datetime="date">{{ weekday && weekdayNames[weekday] }} {{ formatPlanDate(date) }}</time></h2>
+    <p v-if="current">แผนปัจจุบัน {{ resolutionLabel(current) }} <span v-if="sourceLabel(current)">({{ sourceLabel(current) }})</span></p>
     <ScheduleShiftPanel v-if="date >= today && canShiftWorkout(date, plan)" :source="date" label="เลื่อนไปหนึ่งวัน" />
     <form class="library-form" :inert="saving" @submit.prevent="submit">
       <fieldset class="plan-scope">
@@ -118,10 +118,10 @@ async function submit() {
       </label>
       <UAlert v-if="draft.kind === 'clear' && !hasOverride" role="status" variant="soft" color="neutral" title="วันนี้ไม่มีแผนเฉพาะวันให้ล้างแล้ว" />
       <UAlert v-if="preview.message" role="status" variant="soft" color="warning" :title="preview.message" />
-      <section v-if="after" class="empty-state">
+      <section v-if="after" class="plan-day-preview">
         <h3>ผลหลังบันทึก</h3>
-        <p v-if="current"><strong>{{ resolutionLabel(current) }} → {{ resolutionLabel(after) }}</strong></p>
-        <p>วันที่ {{ formatPlanDate(date) }} ใช้ {{ resolutionLabel(after) }} <span v-if="sourceLabel(after)">· {{ sourceLabel(after) }}</span></p>
+        <p v-if="current">ก่อนแก้ {{ resolutionLabel(current) }}</p>
+        <p><strong>หลังแก้ {{ resolutionLabel(after) }}</strong><br>วันที่ {{ formatPlanDate(date) }} <span v-if="sourceLabel(after)">({{ sourceLabel(after) }})</span></p>
         <p v-if="draft.kind === 'daily'">การเปลี่ยนนี้มีผลเฉพาะวันที่เลือก ล้างแผนเฉพาะวันได้จากหน้านี้</p>
         <template v-if="draft.kind === 'permanent' && action?.kind === 'permanent' && weekday">
           <p>ตั้งแต่ {{ formatPlanDate(action.effectiveFrom) }} ทุก{{ weekdayNames[weekday] }} ใช้ {{ assignmentLabel(action.assignment, plan) }} ตามแผนประจำ</p>
@@ -129,9 +129,8 @@ async function submit() {
           <h4>เวอร์ชันตารางที่จะเปลี่ยน</h4>
           <ul>
             <li v-for="version in affectedVersions" :key="version.effectiveFrom">
-              {{ formatPlanDate(version.effectiveFrom) }} ·
-              {{ version.original ? 'อัปเดตเวอร์ชัน' : 'สร้างเวอร์ชัน' }} ·
-              {{ assignmentLabel(version.before, plan) }} → {{ assignmentLabel(version.now, plan) }}
+              {{ version.original ? 'อัปเดตเวอร์ชัน' : 'สร้างเวอร์ชัน' }} {{ formatPlanDate(version.effectiveFrom) }}<br>
+              จาก {{ assignmentLabel(version.before, plan) }} เป็น {{ assignmentLabel(version.now, plan) }}
             </li>
           </ul>
           <template v-if="preservedOverrides.length">
@@ -139,7 +138,7 @@ async function submit() {
             <p>ล้างแผนเฉพาะวันของวันที่ต้องการเพื่อกลับไปใช้แผนประจำ</p>
             <ul>
               <li v-for="entry in preservedOverrides" :key="entry.date">
-                {{ formatPlanDate(entry.date) }} · {{ assignmentLabel(entry.assignment, plan) }}
+                {{ formatPlanDate(entry.date) }} ({{ assignmentLabel(entry.assignment, plan) }})
               </li>
             </ul>
           </template>

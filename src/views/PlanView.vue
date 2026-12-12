@@ -50,7 +50,7 @@ function selectDate(event: Event) {
       <UButton color="neutral" variant="outline" icon="i-lucide-chevron-left" aria-label="สัปดาห์ก่อน"
         title="สัปดาห์ก่อน" type="button" :disabled="!previous" @click="previous && goToDate(previous)" />
       <p aria-live="polite">
-        <time :datetime="first">{{ formatPlanDate(first) }}</time> –
+        <time :datetime="first">{{ formatPlanDate(first) }}</time> ถึง
         <time :datetime="last">{{ formatPlanDate(last) }}</time>
       </p>
       <UButton color="neutral" variant="outline" icon="i-lucide-chevron-right" aria-label="สัปดาห์ถัดไป"
@@ -73,10 +73,11 @@ function selectDate(event: Event) {
         class="ui-list-link" :class="{ 'week-day-selected': date === selectedDate || date === today }"
         :aria-current="date === today ? 'date' : undefined">
         <span>
-          <strong>{{ date === today ? 'วันนี้' : weekday }} · <time :datetime="date">{{ formatPlanDate(date) }}</time></strong>
-          <small>{{ resolutionLabel(resolution) }}<template v-if="resolution.kind !== 'unplanned'"> · {{ sourceLabel(resolution) }}</template></small>
+          <strong>{{ date === today ? 'วันนี้' : weekday }} <time :datetime="date">{{ formatPlanDate(date) }}</time></strong>
+          <small v-if="date === selectedDate && date !== today">วันที่เลือก</small>
+          <span class="block">{{ resolutionLabel(resolution) }}</span>
+          <span v-if="resolution.kind !== 'unplanned'" class="plan-row-source">{{ sourceLabel(resolution) }}</span>
         </span>
-        <span aria-hidden="true">›</span>
       </RouterLink>
     </li>
   </ul>

@@ -100,12 +100,6 @@ function createWorkout() {
     return save({ kind: 'start', id: crypto.randomUUID(), now })
   }
 
-  async function discard() {
-    const active = state.value?.active
-    if (!active || !window.confirm('ยกเลิกเซสชันและล้างความคืบหน้าที่บันทึกไว้หรือไม่')) return false
-    return save({ kind: 'discard', id: active.id })
-  }
-
   async function exportBackup() {
     if (!db) throw new BackupError('ยังเปิดข้อมูลสำหรับส่งออกไม่ได้')
     const snapshot = await readWorkoutState(db)
@@ -118,7 +112,7 @@ function createWorkout() {
   }
 
   const countdown = useRestCountdown(state, saving, save)
-  return { state, loading, saving, error, load, save, shiftSchedule, undoScheduleShift, canUndoShift, start, discard, exportBackup, hasActiveWorkout, ...countdown }
+  return { state, loading, saving, error, load, save, shiftSchedule, undoScheduleShift, canUndoShift, start, exportBackup, hasActiveWorkout, ...countdown }
 }
 
 const workoutKey: InjectionKey<ReturnType<typeof createWorkout>> = Symbol('workout')

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import UCard from '@nuxt/ui/components/Card.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, defineAsyncComponent, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
+import { restorePageFocus, useConfirmation } from '../composables/confirmation'
 import { localDateAt, PLAN_TIME_ZONE, shiftLocalDate } from '../domain/local-date'
 import { canShiftWorkout, occupiedScheduleDates } from '../domain/schedule-shift'
 import TodayExtraExercise from './TodayExtraExercise.vue'
@@ -17,7 +18,9 @@ import { sourceLabel } from './schedule-labels'
 
 const SessionMenu = defineAsyncComponent(() => import('./SessionMenu.vue'))
 const router = useRouter()
-const { state, saving, start, discard, prepareWorkoutSound } = useWorkout()
+const { state, saving, start, save, prepareWorkoutSound } = useWorkout()
+const ask = useConfirmation()
+const sessionMenu = ref<{ triggerElement: () => HTMLElement | undefined }>()
 const now = shallowRef(new Date())
 const date = computed(() => localDateAt(now.value))
 const missedWorkout = computed(() => {
@@ -56,6 +59,22 @@ async function begin() {
   now.value = new Date()
   if (await start(displayedDate)) await router.push({ name: 'workout' })
 }
+
+async function discard() {
+  const session = state.value?.active
+  const trigger = sessionMenu.value?.triggerElement()
+  if (!session || !await ask({
+    title: 'ยกเลิกเซสชันหรือไม่',
+    description: 'แอปจะล้างความคืบหน้าของเซสชันนี้',
+    cancelLabel: 'เก็บเซสชันไว้',
+    confirmLabel: 'ยกเลิกเซสชัน',
+    destructive: true,
+  }, trigger)) return
+  if (await save({ kind: 'discard', id: session.id })) {
+    await nextTick()
+    restorePageFocus(trigger)
+  }
+}
 </script>
 
 <template>
@@ -64,25 +83,25 @@ async function begin() {
 
   <UCard v-if="state?.active" class="today-card">
     <div class="ui-row">
-      <p class="eyebrow">เซสชันค้าง</p>
-      <SessionMenu :disabled="saving" @cancel="discard" />
+      <h2 class="plan-display-heading">{{ state.active.snapshot.templateName }}</h2>
+      <SessionMenu ref="sessionMenu" :disabled="saving" @cancel="discard" />
     </div>
-    <h2>{{ state.active.snapshot.templateName }}</h2>
-    <p v-if="current && position">{{ state.active.step === 'rest' ? 'ถัดไป ' : '' }}{{ current.name }} · เซ็ตที่ {{ position.setNumber }} จาก {{ current.sets }}</p>
+    <p class="today-context">เซสชันค้าง</p>
+    <p v-if="current && position">{{ state.active.step === 'rest' ? 'ถัดไป ' : '' }}{{ current.name }}<br>เซ็ตที่ {{ position.setNumber }} จาก {{ current.sets }}</p>
     <p v-else-if="state.active.step === 'readyToFinish'">พร้อมจบการออกกำลังกาย</p>
     <ExerciseProgress :session="state.active" />
     <UButton block class="today-primary" icon="i-lucide-play" :to="{ name: 'workout' }" @click="prepareWorkoutSound">ทำต่อ</UButton>
   </UCard>
 
   <UCard v-else-if="resolution.kind === 'template'" class="today-card">
-    <p class="eyebrow">{{ sourceLabel(resolution) }}</p>
-    <h2>{{ resolution.template.name }}</h2>
+    <h2 class="plan-display-heading">{{ resolution.template.name }}</h2>
+    <p class="today-context">{{ sourceLabel(resolution) }}</p>
     <p>{{ preview.reduce((count, group) => count + group.names.length, 0) }} ท่า</p>
     <UButton v-if="canStart" block class="today-primary" size="lg" icon="i-lucide-play" type="button" :disabled="saving" @click="begin">เริ่มออกกำลังกาย</UButton>
     <p v-else>ตรวจรายการท่าในเทมเพลตก่อนเริ่ม</p>
     <details v-if="preview.length" class="today-preview ui-disclosure">
       <summary>ดูรายการท่าวันนี้ <span aria-hidden="true">⌄</span></summary>
-      <p v-for="group in preview" :key="group.phase"><strong>{{ phaseNames[group.phase] }}</strong> · {{ group.names.join(', ') }}</p>
+      <p v-for="group in preview" :key="group.phase"><strong>{{ phaseNames[group.phase] }}</strong><br>{{ group.names.join(', ') }}</p>
     </details>
   </UCard>
   <UCard v-else-if="resolution.kind === 'rest'" class="today-card"><h2>วันนี้เป็นวันพัก</h2><p>{{ sourceLabel(resolution) }}</p><UButton :to="{ name: 'plan' }" variant="outline">ดูแผนสัปดาห์นี้</UButton></UCard>

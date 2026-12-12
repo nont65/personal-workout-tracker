@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createExamplePlan } from '../src/domain/example-plan'
 import { exerciseProgress, finishSession, logSet, skipExercise, skipRest, startSession } from '../src/domain/session'
 
-it('starts only the rest before the next exercise automatically and uses the configured 60 and 90 seconds between sets across phases', () => {
+it('starts both kinds of rest automatically with their configured durations', () => {
   const plan = createExamplePlan()
   const template = plan.templates[0]!
   const first = template.phases.main[0]!
@@ -15,7 +15,10 @@ it('starts only the rest before the next exercise automatically and uses the con
   const actual = { actualReps: 5 }
 
   const betweenSets = logSet(session, setOne, actual, +now)
-  expect(betweenSets).toMatchObject({ step: 'rest', restKind: 'set', next: setTwo, timer: { status: 'idle', durationMs: 60_000 } })
+  expect(betweenSets).toMatchObject({
+    step: 'rest', restKind: 'set', next: setTwo,
+    timer: { status: 'running', durationMs: 60_000, deadlineMs: +now + 60_000 },
+  })
   const betweenExercises = logSet(skipRest(betweenSets, setTwo), setTwo, actual, +now)
   expect(betweenExercises).toMatchObject({
     step: 'rest', restKind: 'exercise', next,
@@ -117,7 +120,7 @@ it('traverses exercises and phases, inserting rest only between sets of the same
   expect(main).toMatchObject({ step: 'working', current: position })
   const rest = logSet(main, position, { actualReps: 7 }, +now)
   const setTwo = { ...position, setNumber: 2 }
-  expect(rest).toMatchObject({ step: 'rest', next: setTwo, timer: { status: 'idle', durationMs: 20000 } })
+  expect(rest).toMatchObject({ step: 'rest', next: setTwo, timer: { status: 'running', durationMs: 20_000, deadlineMs: +now + 20_000 } })
   expect(() => skipRest(rest, position)).toThrow()
   expect(() => logSet(rest, setTwo, { actualReps: 8 }, +now)).toThrow()
   const working = skipRest(rest, setTwo)

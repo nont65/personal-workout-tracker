@@ -1,20 +1,33 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { useWorkout } from '../composables/workout'
+import { restorePageFocus, useConfirmation } from '../composables/confirmation'
 import { templatesUsingExercise } from '../domain/library'
 import type { ExerciseDefinition } from '../domain/types'
 
 const { state, save, saving } = useWorkout()
+const ask = useConfirmation()
 const plan = computed(() => state.value?.plan)
 const rows = computed(() => plan.value?.exercises.map(exercise => ({
   exercise,
   usedBy: templatesUsingExercise(plan.value, exercise.id).length,
 })) ?? [])
 
-async function remove(exercise: ExerciseDefinition) {
-  if (!window.confirm(`ลบท่า “${exercise.name}” หรือไม่`)) return
-  await save({ kind: 'library', action: { kind: 'remove-exercise', id: exercise.id } })
+async function remove(exercise: ExerciseDefinition, event: MouseEvent) {
+  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  const revision = state.value?.revision
+  if (!await ask({
+    title: `ลบท่า “${exercise.name}” หรือไม่`,
+    description: 'แอปจะลบท่านี้ออกจากคลัง ประวัติที่บันทึกไว้จะยังอยู่',
+    cancelLabel: 'เก็บท่านี้ไว้',
+    confirmLabel: 'ลบท่า',
+    destructive: true,
+  }, trigger)) return
+  if (await save({ kind: 'library', action: { kind: 'remove-exercise', id: exercise.id } }, revision)) {
+    await nextTick()
+    restorePageFocus(trigger)
+  }
 }
 </script>
 
@@ -36,7 +49,7 @@ async function remove(exercise: ExerciseDefinition) {
           </span>
         </RouterLink>
         <UButton v-if="!usedBy" color="error" variant="ghost" type="button" icon="i-lucide-trash-2" class="size-11 shrink-0 justify-center p-0"
-          :aria-label="'ลบท่า ' + exercise.name" title="ลบท่า" :disabled="saving" @click="remove(exercise)" />
+          :aria-label="'ลบท่า ' + exercise.name" title="ลบท่า" :disabled="saving" @click="remove(exercise, $event)" />
       </div>
     </li>
   </ul>

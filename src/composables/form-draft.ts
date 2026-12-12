@@ -1,5 +1,6 @@
 import { computed, inject, onMounted, onUnmounted, provide, reactive, ref, type InjectionKey, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import { useConfirmation } from './confirmation'
 
 const formDraftsKey: InjectionKey<Set<Readonly<Ref<boolean>>>> = Symbol('form drafts')
 
@@ -17,6 +18,7 @@ export function trackFormDraft(dirty: Readonly<Ref<boolean>>) {
 }
 
 export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T) {
+  const ask = useConfirmation()
   const clone = (value: T): T => JSON.parse(JSON.stringify(value))
   const serialize = (value: T | undefined) => JSON.stringify(value)
   const original = ref(serialize(readLatest()))
@@ -26,8 +28,14 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
   trackFormDraft(dirty)
   const conflict = computed(() => original.value !== serialize(readLatest()))
 
-  function confirmLeave() {
-    return !dirty.value || window.confirm('ทิ้งการแก้ไขที่ยังไม่ได้บันทึกหรือไม่')
+  function confirmLeave(trigger?: HTMLElement) {
+    return !dirty.value || ask({
+      title: 'ทิ้งการแก้ไขหรือไม่',
+      description: 'การแก้ไขที่ยังไม่ได้บันทึกในฟอร์มนี้จะหายไป',
+      cancelLabel: 'แก้ไขต่อ',
+      confirmLabel: 'ทิ้งการแก้ไข',
+      destructive: true,
+    }, trigger)
   }
 
   function beforeUnload(event: BeforeUnloadEvent) {
@@ -36,8 +44,8 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
     event.returnValue = ''
   }
 
-  onBeforeRouteLeave(confirmLeave)
-  onBeforeRouteUpdate(confirmLeave)
+  onBeforeRouteLeave(() => confirmLeave())
+  onBeforeRouteUpdate(() => confirmLeave())
   onMounted(() => window.addEventListener('beforeunload', beforeUnload))
   onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 
@@ -45,9 +53,11 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
     clean.value = serialize(draft.value)
   }
 
-  function useLatest() {
+  async function useLatest(event?: MouseEvent) {
+    const trigger = event?.currentTarget
+    if (dirty.value && !await confirmLeave(trigger instanceof HTMLElement ? trigger : undefined)) return
     const latest = readLatest()
-    if (!latest || !confirmLeave()) return
+    if (!latest) return
     original.value = serialize(latest)
     draft.value = clone(latest) as typeof draft.value
     markSaved()

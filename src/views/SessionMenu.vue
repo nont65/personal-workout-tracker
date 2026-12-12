@@ -2,10 +2,13 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps<{ canFinishEarly?: boolean; disabled?: boolean }>()
 const emit = defineEmits<{ finishEarly: []; cancel: [] }>()
+const trigger = ref<{ $el: HTMLElement }>()
+
+defineExpose({ triggerElement: () => trigger.value?.$el })
 
 const items = computed<DropdownMenuItem[]>(() => {
   const cancel: DropdownMenuItem = {
@@ -23,7 +26,7 @@ const items = computed<DropdownMenuItem[]>(() => {
 <template>
   <UDropdownMenu :items="items" :disabled="disabled" :modal="false" :content="{ align: 'end' }"
     :ui="{ content: 'w-44 data-[state=closed]:animate-none', item: 'min-h-11 items-center' }">
-    <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="outline" type="button"
+    <UButton ref="trigger" icon="i-lucide-ellipsis-vertical" color="neutral" variant="outline" type="button"
       class="size-11 shrink-0 justify-center p-0" aria-label="ตัวเลือกเซสชัน" />
   </UDropdownMenu>
 </template>

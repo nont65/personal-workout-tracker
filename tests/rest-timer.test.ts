@@ -46,13 +46,14 @@ describe('rest timer', () => {
     const started = startSession(plan, new Date('2026-12-02T02:00:00Z'), 'session')
     const first = { phase: 'main', itemId: 'example-set', setNumber: 1 } as const
     const next = { ...first, setNumber: 2 }
-    const resting = logSet(started, first, { actualReps: 3 }, 1000)
-    const running = updateSessionTimer(resting, next, { kind: 'start', now: 1000, runId: 'run-1' })
+    const running = logSet(started, first, { actualReps: 3 }, 1000)
+    if (running.step !== 'rest' || running.timer.status !== 'running') throw new Error('Expected rest to start on set save')
+    const { runId, deadlineMs } = running.timer
     const persisted = structuredClone(running)
-    const recovered = updateSessionTimer(persisted, next, { kind: 'expire', now: 60_000, runId: 'run-1', deadlineMs: 21_000 })
+    const recovered = updateSessionTimer(persisted, next, { kind: 'expire', now: 60_000, runId, deadlineMs })
     expect(recovered).toMatchObject({ step: 'rest', next, timer: { status: 'completed' } })
     expect(skipRest(recovered, next)).toMatchObject({ step: 'working', current: next })
     expect(skipRest(running, next)).toMatchObject({ step: 'working', current: next })
-    expect(() => updateSessionTimer(resting, first, { kind: 'reset', now: 60_000 })).toThrow()
+    expect(() => updateSessionTimer(running, first, { kind: 'reset', now: 60_000 })).toThrow()
   })
 })

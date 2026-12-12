@@ -5,12 +5,16 @@ import UIcon from '@nuxt/ui/components/Icon.vue'
 import { th } from '@nuxt/ui/locale'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
+import { provideConfirmation } from './composables/confirmation'
 import { provideFormDrafts } from './composables/form-draft'
 import { usePwa } from './composables/pwa'
 import { provideWorkout } from './composables/workout'
 
 const { state, error, loading, load, saving, hasActiveWorkout, canUndoShift, undoScheduleShift } = provideWorkout()
+const confirmation = ref<InstanceType<typeof ConfirmDialog>>()
+provideConfirmation((options, trigger) => confirmation.value?.ask(options, trigger) ?? Promise.resolve(false))
 const dirtyDraft = provideFormDrafts()
 const { enabled, offline, update, postponed, applying, updateError, installHelp, applyUpdate } = usePwa(async () => {
   try {
@@ -33,11 +37,12 @@ onMounted(load)
 
 <template>
   <UApp :locale="th" :toaster="null">
+    <ConfirmDialog ref="confirmation" />
     <header v-if="$route.name !== 'workout'" class="shell">
       <p class="app-name"><UIcon name="i-lucide-dumbbell" aria-hidden="true" /> Personal Workout Tracker</p>
       <nav class="main-nav" aria-label="เมนูหลัก">
         <RouterLink v-for="item in navigation" :key="item.name" :to="{ name: item.name }"
-          :class="{ 'in-plan': item.name === 'plan' && $route.path.startsWith('/plan/') }">
+          :aria-current="item.name === $route.name ? 'page' : item.name === 'plan' && $route.path.startsWith('/plan/') ? 'true' : undefined">
           <UIcon :name="item.icon" aria-hidden="true" />
           {{ item.label }}
         </RouterLink>
@@ -56,10 +61,6 @@ onMounted(load)
           <UButton color="neutral" variant="outline" v-if="!postponed" type="button" :disabled="applying" @click="postponed = true">อัปเดตภายหลัง</UButton>
         </div>
       </section>
-      <section v-if="enabled && $route.name === 'settings'" class="empty-state pwa-notice" aria-label="การติดตั้งและออฟไลน์">
-        <p role="status">{{ offline === 'ready' ? 'พร้อมใช้ออฟไลน์' : offline === 'preparing' ? 'กำลังเตรียมไฟล์สำหรับใช้ออฟไลน์' : 'เตรียมใช้ออฟไลน์ไม่สำเร็จ' }}</p>
-        <p>{{ installHelp }}</p>
-      </section>
       <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
       <p v-if="loading" role="status">กำลังโหลดข้อมูล…</p>
       <template v-else-if="state">
@@ -72,6 +73,11 @@ onMounted(load)
         <RouterView :key="$route.path" />
       </template>
       <UButton color="neutral" variant="outline" v-else type="button" @click="load">ลองโหลดใหม่</UButton>
+      <section v-if="enabled && $route.name === 'settings'" class="empty-state pwa-notice pwa-install" aria-labelledby="install-heading">
+        <h2 id="install-heading">การติดตั้งและออฟไลน์</h2>
+        <p role="status">{{ offline === 'ready' ? 'พร้อมใช้ออฟไลน์' : offline === 'preparing' ? 'กำลังเตรียมไฟล์สำหรับใช้ออฟไลน์' : 'เตรียมใช้ออฟไลน์ไม่สำเร็จ' }}</p>
+        <p>{{ installHelp }}</p>
+      </section>
     </main>
   </UApp>
 </template>

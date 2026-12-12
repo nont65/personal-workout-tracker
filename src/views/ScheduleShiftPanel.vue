@@ -85,7 +85,7 @@ async function confirm() {
         </div>
       </fieldset>
 
-      <UAlert v-if="preview.message" role="status" variant="soft" color="warning" :title="preview.message" />
+      <UAlert v-if="preview.message" class="my-3" role="status" variant="soft" color="warning" :title="preview.message" />
       <template v-if="preview.result && state?.plan">
         <table class="schedule-shift-table" aria-label="แผนก่อนและหลังเลื่อน">
           <thead><tr><th scope="col">วันที่</th><th scope="col">แผนเดิม</th><th scope="col">หลังเลื่อน</th></tr></thead>
@@ -109,7 +109,7 @@ async function confirm() {
             </li>
           </ul>
         </details>
-        <UAlert v-if="preview.result.conflicts.length" role="alert" variant="soft" color="warning"
+        <UAlert v-if="preview.result.conflicts.length" class="my-3" role="alert" variant="soft" color="warning"
           title="เลื่อนไม่ได้เพราะมีเซสชันค้างหรือประวัติ"
           :description="preview.result.conflicts.map(formatPlanDate).join(', ')" />
       </template>

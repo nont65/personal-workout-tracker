@@ -288,11 +288,11 @@ async function cancel() {
               <option v-for="value in 5" :key="value" :value="value">{{ value }}</option>
             </select>
           </template>
-          <UAlert v-if="validation" role="alert" variant="soft" color="error" :title="validation" />
+          <UAlert v-if="validation" class="mb-3" role="alert" variant="soft" color="error" :title="validation" />
         </div>
         <p class="workout-plan-name">{{ active.snapshot.templateName }}</p>
         <ExerciseProgress :session="active" />
-        <UAlert v-if="wakeLockMessage" role="status" variant="soft" color="warning" :title="wakeLockMessage" />
+        <UAlert v-if="wakeLockMessage" class="mt-3" role="status" variant="soft" color="warning" :title="wakeLockMessage" />
       </div>
       <div class="workout-actions workout-card-actions">
         <div class="workout-primary-row">
@@ -325,10 +325,10 @@ async function cancel() {
               aria-label="วิธีทำท่าถัดไป" aria-haspopup="dialog" @click="openHelp" />
           </div>
         </div>
-        <UAlert v-if="active.timer.status === 'completed' && alertStatus" role="status" variant="soft" color="warning" :title="alertStatus" />
+        <UAlert v-if="active.timer.status === 'completed' && alertStatus" class="my-3" role="status" variant="soft" color="warning" :title="alertStatus" />
         <p class="workout-plan-name">{{ active.snapshot.templateName }}</p>
         <ExerciseProgress :session="active" />
-        <UAlert v-if="wakeLockMessage" role="status" variant="soft" color="warning" :title="wakeLockMessage" />
+        <UAlert v-if="wakeLockMessage" class="mt-3" role="status" variant="soft" color="warning" :title="wakeLockMessage" />
       </div>
       <div class="workout-actions">
         <UButton ref="restPrimaryButton" block type="button" :icon="restIcons[active.timer.status]" :aria-disabled="saving" @click="useRestPrimary">{{ active.timer.status === 'completed' && active.restKind === 'exercise' ? 'ไปท่าถัดไป' : restPrimary[active.timer.status] }}</UButton>
@@ -366,7 +366,7 @@ async function cancel() {
       <template v-if="helpOpen && mediaUrl">
         <img v-if="!previewFailed" :key="mediaUrl" :src="mediaUrl" :alt="`รูปตัวอย่างท่า ${current.name}`"
           referrerpolicy="no-referrer" class="exercise-preview" @error="previewFailed = true">
-        <UAlert v-else role="status" variant="soft" color="neutral" title="แสดงรูปตัวอย่างจากลิงก์นี้ไม่ได้" />
+        <UAlert v-else class="mb-3" role="status" variant="soft" color="neutral" title="แสดงรูปตัวอย่างจากลิงก์นี้ไม่ได้" />
         <a :href="mediaUrl" target="_blank" rel="noopener noreferrer">เปิดสื่อคำแนะนำ (แท็บใหม่)</a>
       </template>
     </dialog>

@@ -50,10 +50,10 @@ onMounted(load)
     </header>
     <main class="shell" :class="{ 'workout-shell': $route.name === 'workout' }">
       <section v-if="enabled && (update || updateError) && (!postponed || $route.name === 'settings')" class="empty-state pwa-notice" aria-label="อัปเดตแอป">
-        <UAlert v-if="update" role="status" variant="soft" color="info" :title="update === 'waiting' ? 'มีเวอร์ชันใหม่พร้อมอัปเดต' : 'เวอร์ชันใหม่พร้อมเปิดใช้ในแท็บนี้'" />
+        <UAlert v-if="update" class="mb-3" role="status" variant="soft" color="info" :title="update === 'waiting' ? 'มีเวอร์ชันใหม่พร้อมอัปเดต' : 'เวอร์ชันใหม่พร้อมเปิดใช้ในแท็บนี้'" />
         <p v-if="state?.active">จบหรือยกเลิกเซสชันค้างก่อนอัปเดต</p>
         <p v-else-if="dirtyDraft">บันทึกหรือทิ้งการแก้ไขในหน้านี้ก่อนอัปเดต</p>
-        <UAlert v-if="updateError" role="alert" variant="soft" color="error" :title="updateError" />
+        <UAlert v-if="updateError" class="mb-3" role="alert" variant="soft" color="error" :title="updateError" />
         <div v-if="update" class="library-actions">
           <UButton type="button" :disabled="applying || saving || loading || dirtyDraft" @click="applyUpdate">
             {{ applying ? 'กำลังอัปเดต…' : update === 'waiting' ? 'อัปเดตตอนนี้' : 'เปิดเวอร์ชันใหม่' }}
@@ -61,7 +61,7 @@ onMounted(load)
           <UButton color="neutral" variant="outline" v-if="!postponed" type="button" :disabled="applying" @click="postponed = true">อัปเดตภายหลัง</UButton>
         </div>
       </section>
-      <UAlert v-if="error" role="alert" variant="soft" color="error" :title="error" />
+      <UAlert v-if="error" class="mb-3" role="alert" variant="soft" color="error" :title="error" />
       <p v-if="loading" role="status">กำลังโหลดข้อมูล…</p>
       <template v-else-if="state">
         <UAlert v-if="canUndoShift && ['today', 'plan', 'plan-day'].includes(String($route.name))"

@@ -298,6 +298,7 @@ main.workout-shell { padding-top: max(1rem, env(safe-area-inset-top)); }
 
 .workout-actions > button { justify-content: center; }
 .workout-actions > button:first-child { grid-column: 1 / -1; }
+.workout-rest .workout-actions > button:nth-child(2):last-child { grid-column: 1 / -1; }
 .preference { min-height: 44px; }
 .backup-panel, .backup-file { margin-top: 1.25rem; }
 .pwa-notice { margin-bottom: 1rem; }

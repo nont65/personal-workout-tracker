@@ -67,6 +67,6 @@ async function testSound() {
       <UButton block type="submit" :disabled="saving || conflict">บันทึกการตั้งค่า</UButton>
     </section>
   </form>
-  <UAlert v-if="status" role="status" variant="soft" color="neutral" :title="status" />
+  <UAlert v-if="status" class="mt-3" role="status" variant="soft" color="neutral" :title="status" />
   <BackupPanel @restored="refreshSettings" />
 </template>

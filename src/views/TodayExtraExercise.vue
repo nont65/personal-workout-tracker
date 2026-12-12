@@ -91,7 +91,7 @@ async function submit() {
         <UButton v-if="exercises.length" type="submit" :disabled="saving || !exerciseId">เพิ่มในแผนวันนี้</UButton>
       </div>
     </form>
-    <UAlert v-if="feedback" role="status" variant="soft" color="success" :title="feedback" />
+    <UAlert v-if="feedback" class="mt-3" role="status" variant="soft" color="success" :title="feedback" />
   </section>
 </template>
 

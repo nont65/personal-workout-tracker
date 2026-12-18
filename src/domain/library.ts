@@ -26,6 +26,12 @@ export function templatesUsingExercise(plan: PlanData | undefined, id: Id) {
   )) ?? []
 }
 
+export function dailyUsages(plan: PlanData | undefined, id: Id, zonesOnly = false) {
+  return plan?.overrides.filter(({ customization }) => customization && phases.some(phase =>
+    customization.phases[phase].some(item => item.exerciseId === id && (!zonesOnly || item.preferredZones)),
+  )) ?? []
+}
+
 export function templateIsScheduled(plan: PlanData | undefined, id: Id): boolean {
   return !!plan && (
     plan.overrides.some(({ assignment }) => assignment.kind === 'template' && assignment.templateId === id) ||
@@ -51,6 +57,7 @@ function normalizeExercise(exercise: ExerciseDefinition, plan: PlanData): Exerci
     }
   }
   if (exercise.kind === 'movement') {
+    requireValue(!dailyUsages(plan, exercise.id, true).length, 'มีแผนเฉพาะวันใช้โซนของท่านี้อยู่ จึงเปลี่ยนประเภทไม่ได้')
     const affected = templatesUsingExercise(plan, exercise.id).filter((template) => phases.some((phase) =>
       template.phases[phase].some((item) => item.exerciseId === exercise.id && item.preferredZones),
     ))
@@ -64,6 +71,11 @@ function normalizeTemplate(template: WorkoutTemplate, plan: PlanData): WorkoutTe
   requireValue(name, 'กรุณากรอกชื่อเทมเพลต')
   const items = phases.flatMap((phase) => template.phases[phase])
   requireValue(items.length || !templateIsScheduled(plan, template.id), 'เทมเพลตที่ยังอยู่ในตารางต้องมีอย่างน้อยหนึ่งท่า')
+  validatePrescriptions(items, plan)
+  return { ...template, name }
+}
+
+export function validatePrescriptions(items: ExercisePrescription[], plan: PlanData, legacyUntimed = new Set<Id>()) {
   const ids = new Set<string>()
   for (const item of items) {
     requireValue(item.id.trim() && !ids.has(item.id), 'รายการท่าในเทมเพลตมี ID ซ้ำหรือว่าง')
@@ -77,7 +89,7 @@ function normalizeTemplate(template: WorkoutTemplate, plan: PlanData): WorkoutTe
     const { target, preferredZones } = item
     requireValue(
       (target.mode === 'duration' || positive(target.reps)) &&
-      (target.mode === 'reps' || (target.durationSeconds !== undefined && positive(target.durationSeconds))),
+      (target.mode === 'reps' || (target.durationSeconds === undefined ? legacyUntimed.has(item.id) : positive(target.durationSeconds))),
       'จำนวนครั้งและเวลาตามเป้าหมายต้องเป็นจำนวนเต็มบวก',
     )
     if (preferredZones) {
@@ -86,7 +98,6 @@ function normalizeTemplate(template: WorkoutTemplate, plan: PlanData): WorkoutTe
         'เลือกช่วงโซน 1–5 สำหรับท่าคาร์ดิโอ โดยโซนเริ่มต้นต้องไม่เกินโซนสุดท้าย')
     }
   }
-  return { ...template, name }
 }
 
 function saveItem<T extends { id: Id }>(items: T[], item: T, mode: 'create' | 'edit'): T[] {
@@ -108,6 +119,7 @@ export function changeLibrary(plan: PlanData, command: LibraryCommand, newId: ()
       return { ...plan, templates: saveItem(plan.templates, template, command.mode) }
     }
     case 'remove-exercise':
+      requireValue(!dailyUsages(plan, command.id).length, 'ลบท่านี้ไม่ได้เพราะยังมีแผนเฉพาะวันใช้อยู่')
       requireValue(!templatesUsingExercise(plan, command.id).length, 'ลบท่านี้ไม่ได้เพราะยังมีเทมเพลตใช้อยู่')
       return { ...plan, exercises: plan.exercises.filter(({ id }) => id !== command.id) }
     case 'remove-template':

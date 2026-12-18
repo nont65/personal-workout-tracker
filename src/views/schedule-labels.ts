@@ -13,7 +13,7 @@ export function formatPlanDate(date: LocalDate): string {
 }
 
 export function resolutionLabel(resolution: ScheduleResolution): string {
-  if (resolution.kind === 'template') return resolution.template.name
+  if (resolution.kind === 'template') return resolution.template.name + (resolution.defaults ? ' · ปรับรายการท่าแล้ว' : '')
   if (resolution.kind === 'rest') return 'วันพัก'
   if (resolution.kind === 'missing-template') return 'ไม่พบเทมเพลตที่กำหนดไว้'
   return 'ยังไม่มีแผน'

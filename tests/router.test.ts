@@ -14,6 +14,7 @@ describe('app router', () => {
 
   it.each([
     ['/', 'today'],
+    ['/today/exercises', 'daily-workout'],
     ['/workout', 'workout'],
     ['/history', 'history'],
     ['/settings', 'settings'],

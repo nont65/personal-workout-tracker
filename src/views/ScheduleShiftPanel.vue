@@ -104,7 +104,7 @@ async function confirm() {
           <summary>แผนเฉพาะวันที่ได้รับผล ({{ preview.result.movedOverrides.length }})</summary>
           <ul>
             <li v-for="entry in preview.result.movedOverrides" :key="entry.date">
-              {{ assignmentLabel(entry.assignment, state.plan) }} · {{ formatPlanDate(entry.date) }} →
+              {{ assignmentLabel(entry.assignment, state.plan) }}{{ entry.customization ? ' · ปรับรายการท่าแล้ว' : '' }} · {{ formatPlanDate(entry.date) }} →
               {{ entry.target ? formatPlanDate(entry.target) : 'ใช้ช่องวันพักนี้' }}
             </li>
           </ul>

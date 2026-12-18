@@ -15,6 +15,7 @@ export function createAppRouter(history: RouterHistory) {
     history,
     routes: [
       { path: '/', name: 'today', component: TodayView },
+      { path: '/today/exercises', name: 'daily-workout', component: () => import('./views/DailyWorkoutEditorView.vue') },
       { path: '/workout', name: 'workout', component: WorkoutView },
       { path: '/history', name: 'history', component: HistoryView },
       { path: '/settings', name: 'settings', component: SettingsView },

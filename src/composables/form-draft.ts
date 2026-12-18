@@ -1,6 +1,6 @@
 import { computed, inject, onMounted, onUnmounted, provide, reactive, ref, type InjectionKey, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { useConfirmation } from './confirmation'
+import { useConfirmation, type ConfirmationOptions } from './confirmation'
 
 const formDraftsKey: InjectionKey<Set<Readonly<Ref<boolean>>>> = Symbol('form drafts')
 
@@ -17,7 +17,8 @@ export function trackFormDraft(dirty: Readonly<Ref<boolean>>) {
   onUnmounted(() => drafts.delete(dirty))
 }
 
-export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T) {
+export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T,
+  options?: { warning: ConfirmationOptions; pending: Readonly<Ref<boolean>> }) {
   const ask = useConfirmation()
   const clone = (value: T): T => JSON.parse(JSON.stringify(value))
   const serialize = (value: T | undefined) => JSON.stringify(value)
@@ -25,11 +26,12 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
   const draft = ref(clone(readLatest() ?? create()))
   const clean = ref(serialize(draft.value))
   const dirty = computed(() => serialize(draft.value) !== clean.value)
-  trackFormDraft(dirty)
+  const unsaved = computed(() => dirty.value || !!options?.pending.value)
+  trackFormDraft(unsaved)
   const conflict = computed(() => original.value !== serialize(readLatest()))
 
   function confirmLeave(trigger?: HTMLElement) {
-    return !dirty.value || ask({
+    return !unsaved.value || ask(options?.warning ?? {
       title: 'ทิ้งการแก้ไขหรือไม่',
       description: 'การแก้ไขที่ยังไม่ได้บันทึกในฟอร์มนี้จะหายไป',
       cancelLabel: 'แก้ไขต่อ',
@@ -39,7 +41,7 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
   }
 
   function beforeUnload(event: BeforeUnloadEvent) {
-    if (!dirty.value) return
+    if (!unsaved.value) return
     event.preventDefault()
     event.returnValue = ''
   }
@@ -63,7 +65,7 @@ export function useFormDraft<T>(readLatest: () => T | undefined, create: () => T
     markSaved()
   }
 
-  return { draft, conflict, useLatest, markSaved, payload: () => clone(draft.value) }
+  return { draft, dirty, conflict, useLatest, markSaved, payload: () => clone(draft.value) }
 }
 
 export function revealInvalidField(event: Event) {

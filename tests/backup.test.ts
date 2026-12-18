@@ -88,7 +88,7 @@ describe('backup v1', () => {
     expect(() => checkBackupSize(MAX_BACKUP_BYTES + 1)).toThrow('32 MiB')
     expect(() => checkBackupSize(MAX_BACKUP_BYTES)).not.toThrow()
     expect(() => restore({ ...file(), format: 'other' })).toThrow('format')
-    expect(() => restore({ ...file(), schemaVersion: 2 })).toThrow('schemaVersion')
+    expect(() => restore({ ...file(), schemaVersion: 3 })).toThrow('schemaVersion')
     expect(() => restore({ ...file(), exportedAt: '2026-02-29T03:30:00Z' })).toThrow('exportedAt')
   })
 

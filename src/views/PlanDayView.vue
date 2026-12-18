@@ -9,7 +9,9 @@ import { emptyPlan } from '../domain/library'
 import ScheduleShiftPanel from './ScheduleShiftPanel.vue'
 import { canShiftWorkout } from '../domain/schedule-shift'
 import { isLocalDate, localDateAt, weekdayOf } from '../domain/local-date'
-import { applyScheduleChange, canScheduleTemplate, resolveSchedule, ScheduleError, weeklyVersionAt, type ScheduleChange } from '../domain/schedule'
+import { useConfirmation } from '../composables/confirmation'
+import { activeRestriction } from '../domain/daily-workout'
+import { affectsToday, applyScheduleChange, canScheduleTemplate, resolveSchedule, ScheduleError, weeklyVersionAt, type ScheduleChange } from '../domain/schedule'
 import type { DayAssignment } from '../domain/types'
 import { assignmentLabel, formatPlanDate, resolutionLabel, sourceLabel, weekdayNames } from './schedule-labels'
 
@@ -23,7 +25,7 @@ const back = { name: 'plan', query: date ? { date } : {} }
 const blank = emptyPlan()
 const plan = computed(() => state.value?.plan ?? blank)
 const templates = computed(() => plan.value.templates.filter(canScheduleTemplate))
-const current = computed(() => date && resolveSchedule(date, plan.value))
+const current = computed(() => date ? resolveSchedule(date, plan.value) : undefined)
 const hasOverride = computed(() => date && plan.value.overrides.some((entry) => entry.date === date))
 const { draft, markSaved } = useFormDraft(
   () => undefined,
@@ -80,9 +82,21 @@ const preservedOverrides = computed(() => {
     .sort((a, b) => a.date.localeCompare(b.date))
 })
 
+const ask = useConfirmation()
+const blocked = computed(() => state.value?.active && (action.value
+  ? affectsToday(plan.value, action.value, today) : date === today))
+
 async function submit() {
-  if (!preview.value.updated || !action.value) return
-  if (await save({ kind: 'schedule', action: action.value })) {
+  const change = action.value
+  const revision = state.value?.revision
+  if (!preview.value.updated || !change || blocked.value) return
+  if (current.value?.kind === 'template' && current.value.defaults && change.kind !== 'permanent'
+    && preview.value.updated !== plan.value && !await ask({
+      title: date === today ? 'เปลี่ยนแผนวันนี้?' : 'เปลี่ยนแผนวันที่เลือก?',
+      description: (date === today ? 'แผนวันนี้' : 'แผนวันที่เลือก') + 'มีรายการท่าที่ปรับไว้ หากเปลี่ยนเป็นแผนใหม่ รายการที่ปรับไว้จะถูกล้าง',
+      cancelLabel: 'ยกเลิก', confirmLabel: 'เปลี่ยนแผน', destructive: true,
+    })) return
+  if (await save({ kind: 'schedule', action: change }, revision)) {
     markSaved()
     await router.push(back)
   }
@@ -96,8 +110,9 @@ async function submit() {
   <template v-else>
     <h2 class="plan-display-heading"><time :datetime="date">{{ weekday && weekdayNames[weekday] }} {{ formatPlanDate(date) }}</time></h2>
     <p v-if="current">แผนปัจจุบัน {{ resolutionLabel(current) }} <span v-if="sourceLabel(current)">({{ sourceLabel(current) }})</span></p>
-    <ScheduleShiftPanel v-if="date >= today && canShiftWorkout(date, plan)" :source="date" label="เลื่อนไปหนึ่งวัน" />
-    <form class="library-form" :inert="saving" @submit.prevent="submit">
+    <ScheduleShiftPanel v-if="(!state?.active || date > today) && date >= today && canShiftWorkout(date, plan)" :source="date" label="เลื่อนไปหนึ่งวัน" />
+    <p v-if="state?.active && date === today" role="alert">{{ activeRestriction }}</p>
+    <form v-else class="library-form" :inert="saving" @submit.prevent="submit">
       <fieldset class="plan-scope">
         <legend>การเปลี่ยนนี้มีผลเมื่อไร</legend>
         <div class="scope-options">
@@ -144,7 +159,8 @@ async function submit() {
           </template>
         </template>
       </section>
-      <div class="editor-actions"><UButton block type="submit" :disabled="saving || !preview.updated">{{ draft.kind === 'clear' ? 'ยืนยันล้างแผนเฉพาะวัน' : 'บันทึกแผน' }}</UButton></div>
+      <p v-if="blocked" role="alert">{{ activeRestriction }}</p>
+      <div class="editor-actions"><UButton block type="submit" :disabled="saving || !!blocked || !preview.updated">{{ draft.kind === 'clear' ? 'ยืนยันล้างแผนเฉพาะวัน' : 'บันทึกแผน' }}</UButton></div>
     </form>
   </template>
 </template>

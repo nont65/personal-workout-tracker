@@ -42,7 +42,7 @@ onMounted(load)
       <p class="app-name"><UIcon name="i-lucide-dumbbell" aria-hidden="true" /> Personal Workout Tracker</p>
       <nav class="main-nav" aria-label="เมนูหลัก">
         <RouterLink v-for="item in navigation" :key="item.name" :to="{ name: item.name }"
-          :aria-current="item.name === $route.name ? 'page' : item.name === 'plan' && $route.path.startsWith('/plan/') ? 'true' : undefined">
+          :aria-current="item.name === $route.name || (item.name === 'today' && $route.name === 'daily-workout') ? 'page' : item.name === 'plan' && $route.path.startsWith('/plan/') ? 'true' : undefined">
           <UIcon :name="item.icon" aria-hidden="true" />
           {{ item.label }}
         </RouterLink>

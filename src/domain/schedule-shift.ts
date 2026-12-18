@@ -29,14 +29,14 @@ function rotate(version: WeeklyScheduleVersion, effectiveFrom: LocalDate): Weekl
 
 function shiftToRest(plan: PlanData, source: LocalDate, first: DailyOverride) {
   // Read the old queue before replacing any of its assignments.
-  const overrides = new Map(plan.overrides.map(entry => [entry.date, entry.assignment]))
+  const overrides = new Map(plan.overrides.map(entry => [entry.date, entry]))
   const versions = [...plan.scheduleVersions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
   const restOverrides = plan.overrides.filter(entry => entry.assignment.kind === 'rest' && entry.date > source)
     .map(entry => entry.date).sort()
   let end = nextDay(source)
   while (true) {
     const version = weeklyVersionAt(end, versions)
-    const assignment = overrides.get(end) ?? version?.days[weekdayOf(end)]
+    const assignment = overrides.get(end)?.assignment ?? version?.days[weekdayOf(end)]
     if (assignment?.kind === 'rest') break
     if (!assignment) throw new ScheduleError('มีวันที่ยังไม่ได้จัดแผนในช่วงที่จะเลื่อน')
 
@@ -57,9 +57,10 @@ function shiftToRest(plan: PlanData, source: LocalDate, first: DailyOverride) {
   const shifted = plan.overrides.filter(({ date }) => date < source || date > end)
   shifted.push(first)
   for (let date = source; date < end; date = nextDay(date)) {
-    const assignment = overrides.get(date) ?? weeklyVersionAt(date, versions)?.days[weekdayOf(date)]
+    const original = overrides.get(date)
+    const assignment = original?.assignment ?? weeklyVersionAt(date, versions)?.days[weekdayOf(date)]
     if (!assignment) throw new ScheduleError('มีวันที่ยังไม่ได้จัดแผนในช่วงที่จะเลื่อน')
-    shifted.push({ date: nextDay(date), assignment })
+    shifted.push({ ...original, date: nextDay(date), assignment })
   }
   return { end, overrides: shifted, scheduleVersions: plan.scheduleVersions }
 }

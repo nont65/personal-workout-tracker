@@ -4,13 +4,13 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { trackFormDraft } from '../composables/form-draft'
 import { useWorkout } from '../composables/workout'
-import { BackupError, checkBackupSize, parseBackup, type BackupV1 } from '../domain/backup'
+import { BackupError, checkBackupSize, parseBackup, type WorkoutBackup } from '../domain/backup'
 import { PLAN_TIME_ZONE } from '../domain/local-date'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 
 const { state, saving, save, exportBackup } = useWorkout()
 const emit = defineEmits<{ restored: [] }>()
-const preview = shallowRef<{ fileName: string; backup: BackupV1; revision: number }>()
+const preview = shallowRef<{ fileName: string; backup: WorkoutBackup; revision: number }>()
 const fileInput = ref<HTMLInputElement>()
 const previewHeading = ref<HTMLElement>()
 const confirmationDialog = ref<InstanceType<typeof ConfirmDialog>>()
@@ -136,6 +136,7 @@ async function restore(mode: 'plan' | 'full', event: MouseEvent) {
       <ul>
         <li>ท่าออกกำลังกาย {{ preview.backup.plan.exercises.length }} รายการ</li>
         <li>เทมเพลต {{ preview.backup.plan.templates.length }} รายการ</li>
+        <li>วันที่ปรับรายการท่า {{ preview.backup.plan.overrides.filter(entry => entry.customization).length }} วัน</li>
         <li>ประวัติในไฟล์ {{ preview.backup.history.length }} รายการ</li>
       </ul>
       <p>นำเข้าเฉพาะแผนจะแทนที่ตารางฝึก เทมเพลต และคลังท่า โดยเก็บประวัติและการตั้งค่าในเครื่องไว้ การกู้คืนทั้งชุดจะแทนที่ข้อมูลทั้งหมด รวมถึงประวัติและการตั้งค่า</p>

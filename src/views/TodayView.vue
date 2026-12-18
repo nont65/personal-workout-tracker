@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkout } from '../composables/workout'
 import { restorePageFocus, useConfirmation } from '../composables/confirmation'
@@ -12,13 +14,14 @@ import ScheduleShiftPanel from './ScheduleShiftPanel.vue'
 import { resolveSchedule } from '../domain/schedule'
 import ExerciseProgress from './ExerciseProgress.vue'
 import { phases } from '../domain/types'
-import { phaseNames } from './workout-labels'
+import { prescriptionLabel, phaseNames } from './workout-labels'
 import { exerciseAt, supportsSession } from '../domain/session'
 import { sourceLabel } from './schedule-labels'
 
 const SessionMenu = defineAsyncComponent(() => import('./SessionMenu.vue'))
 const router = useRouter()
-const { state, saving, start, save, prepareWorkoutSound } = useWorkout()
+const { state, dailySaved, saving, start, save, prepareWorkoutSound } = useWorkout()
+onUnmounted(() => { dailySaved.value = false })
 const ask = useConfirmation()
 const sessionMenu = ref<{ triggerElement: () => HTMLElement | undefined }>()
 const now = shallowRef(new Date())
@@ -50,7 +53,10 @@ const preview = computed(() => {
   if (today.kind !== 'template' || !plan) return []
   return phases.flatMap(phase => {
     const items = today.template.phases[phase]
-    return items.length ? [{ phase, names: items.map(item => plan.exercises.find(exercise => exercise.id === item.exerciseId)?.name ?? 'ไม่พบชื่อท่า') }] : []
+    return items.length ? [{ phase, entries: items.map(item => ({
+      id: item.id, name: plan.exercises.find(exercise => exercise.id === item.exerciseId)?.name ?? 'ไม่พบชื่อท่า',
+      label: prescriptionLabel(item),
+    })) }] : []
   })
 })
 
@@ -79,6 +85,7 @@ async function discard() {
 
 <template>
   <h1>วันนี้</h1>
+  <UAlert v-if="dailySaved" class="mb-3" role="status" color="success" variant="soft" title="บันทึกแผนวันนี้เรียบร้อยแล้ว" />
   <p class="today-date"><time :datetime="date">{{ formatter.format(now) }}</time></p>
 
   <UCard v-if="state?.active" class="today-card">
@@ -96,21 +103,27 @@ async function discard() {
   <UCard v-else-if="resolution.kind === 'template'" class="today-card">
     <h2 class="plan-display-heading">{{ resolution.template.name }}</h2>
     <p class="today-context">{{ sourceLabel(resolution) }}</p>
-    <p>{{ preview.reduce((count, group) => count + group.names.length, 0) }} ท่า</p>
+    <UBadge v-if="resolution.defaults" variant="soft">ปรับเฉพาะวันนี้</UBadge>
+    <p>{{ preview.reduce((count, group) => count + group.entries.length, 0) }} ท่า</p>
     <UButton v-if="canStart" block class="today-primary" size="lg" icon="i-lucide-play" type="button" :disabled="saving" @click="begin">เริ่มออกกำลังกาย</UButton>
     <p v-else>ตรวจรายการท่าในเทมเพลตก่อนเริ่ม</p>
-    <details v-if="preview.length" class="today-preview ui-disclosure">
+    <details v-if="preview.length" open class="today-preview ui-disclosure">
       <summary>ดูรายการท่าวันนี้ <span aria-hidden="true">⌄</span></summary>
-      <p v-for="group in preview" :key="group.phase"><strong>{{ phaseNames[group.phase] }}</strong><br>{{ group.names.join(', ') }}</p>
+      <section v-for="group in preview" :key="group.phase" class="mt-3">
+        <h3>{{ phaseNames[group.phase] }}</h3>
+        <p v-for="entry in group.entries" :key="entry.id" class="wrap-anywhere">{{ entry.name }}<br><span class="text-muted">{{ entry.label }}</span></p>
+      </section>
     </details>
   </UCard>
   <UCard v-else-if="resolution.kind === 'rest'" class="today-card"><h2>วันนี้เป็นวันพัก</h2><p>{{ sourceLabel(resolution) }}</p><UButton :to="{ name: 'plan' }" variant="outline">ดูแผนสัปดาห์นี้</UButton></UCard>
   <p v-else-if="resolution.kind === 'missing-template'" class="empty-state">ไม่พบเทมเพลตที่กำหนดไว้ในแผนวันนี้ · {{ sourceLabel(resolution) }}</p>
   <p v-else class="empty-state">ยังไม่มีแผนสำหรับวันนี้</p>
 
-  <TodayExtraExercise v-if="!state?.active && (canStart || resolution.kind === 'rest' || resolution.kind === 'unplanned')" :date="date" />
-  <ScheduleShiftPanel v-if="missedWorkout" :source="missedWorkout" label="ย้ายแผนเมื่อวานมาวันนี้" />
-  <UButton :to="{ name: 'plan-day', params: { date } }" block color="neutral" variant="outline"
+  <UButton v-if="!state?.active && canStart" :to="{ name: 'daily-workout' }" block variant="outline"
+    icon="i-lucide-list-ordered" class="plan-shortcut mb-3">จัดการท่าวันนี้</UButton>
+  <TodayExtraExercise v-if="!state?.active && (resolution.kind === 'rest' || resolution.kind === 'unplanned')" :date="date" />
+  <ScheduleShiftPanel v-if="missedWorkout && !state?.active" :source="missedWorkout" label="ย้ายแผนเมื่อวานมาวันนี้" />
+  <UButton v-if="!state?.active" :to="{ name: 'plan-day', params: { date } }" block color="neutral" variant="outline"
     icon="i-lucide-pencil" trailing-icon="i-lucide-chevron-right" class="plan-shortcut"
-    :ui="{ trailingIcon: 'ms-auto text-muted' }">แก้แผนวันนี้</UButton>
+    :ui="{ trailingIcon: 'ms-auto text-muted' }">เปลี่ยนแผนวันนี้</UButton>
 </template>

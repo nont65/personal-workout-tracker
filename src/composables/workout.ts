@@ -16,6 +16,7 @@ function createWorkout() {
   const state = shallowRef<WorkoutState>()
   const loading = ref(true)
   const saving = ref(false)
+  const dailySaved = ref(false)
   const error = ref('')
   let db: IDBDatabase | undefined
   const undoShift = shallowRef<{ revision: number; schedule: ScheduleFields }>()
@@ -112,7 +113,7 @@ function createWorkout() {
   }
 
   const countdown = useRestCountdown(state, saving, save)
-  return { state, loading, saving, error, load, save, shiftSchedule, undoScheduleShift, canUndoShift, start, exportBackup, hasActiveWorkout, ...countdown }
+  return { state, loading, saving, dailySaved, error, load, save, shiftSchedule, undoScheduleShift, canUndoShift, start, exportBackup, hasActiveWorkout, ...countdown }
 }
 
 const workoutKey: InjectionKey<ReturnType<typeof createWorkout>> = Symbol('workout')

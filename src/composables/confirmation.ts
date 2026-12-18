@@ -2,6 +2,7 @@ import { inject, provide, type InjectionKey } from 'vue'
 import type ConfirmDialog from '../components/ConfirmDialog.vue'
 
 type Ask = InstanceType<typeof ConfirmDialog>['ask']
+export type ConfirmationOptions = Parameters<Ask>[0]
 const confirmationKey: InjectionKey<Ask> = Symbol('confirmation')
 
 function pageHeading() {

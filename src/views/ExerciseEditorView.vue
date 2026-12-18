@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { revealInvalidField, useFormDraft } from '../composables/form-draft'
 import { useWorkout } from '../composables/workout'
-import { templatesUsingExercise } from '../domain/library'
+import { dailyUsages, templatesUsingExercise } from '../domain/library'
 import type { ExerciseDefinition } from '../domain/types'
 
 const { state, saving, save } = useWorkout()
@@ -15,6 +15,7 @@ const router = useRouter()
 const id = useRoute().params.id as string | undefined
 const latest = computed(() => state.value?.plan?.exercises.find((exercise) => exercise.id === id))
 const missing = !!id && !latest.value
+const daily = computed(() => id ? dailyUsages(state.value?.plan, id) : [])
 const usages = computed(() => id ? templatesUsingExercise(state.value?.plan, id) : [])
 const { draft, conflict, useLatest, markSaved, payload } = useFormDraft<ExerciseDefinition>(
   () => latest.value,
@@ -36,6 +37,7 @@ async function submit() {
   <p v-if="missing">ไม่พบรายการท่านี้</p>
   <form v-else class="library-form library-editor" :inert="saving" @invalid.capture="revealInvalidField" @submit.prevent="submit">
     <div class="empty-state exercise-fields">
+      <p v-if="daily.length" class="library-impact">ใช้ในแผนเฉพาะวัน {{ daily.length }} วัน</p>
       <p v-if="usages.length" class="library-impact">
         เทมเพลตที่จะใช้ค่าที่แก้ในเซสชันใหม่: {{ usages.map(({ name }) => name).join(', ') }}
       </p>

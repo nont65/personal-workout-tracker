@@ -6,7 +6,7 @@ type AssignmentSource = 'weekly' | 'override'
 export type ScheduleResolution =
   | { kind: 'unplanned' }
   | { kind: 'rest'; source: AssignmentSource }
-  | { kind: 'template'; source: AssignmentSource; template: WorkoutTemplate }
+  | { kind: 'template'; source: AssignmentSource; template: WorkoutTemplate; defaults?: WorkoutTemplate }
   | { kind: 'missing-template'; source: AssignmentSource; templateId: Id }
 
 type ScheduleData = Pick<PlanData, 'scheduleVersions' | 'overrides' | 'templates'>
@@ -32,6 +32,9 @@ export function resolveSchedule(date: LocalDate, plan: ScheduleData): ScheduleRe
 
   const { templateId } = assignment
   const template = plan.templates.find((entry) => entry.id === templateId)
+  if (template && override?.customization) {
+    return { kind: 'template', source, defaults: template, template: { ...template, phases: override.customization.phases } }
+  }
   return template ? { kind: 'template', source, template } : { kind: 'missing-template', source, templateId }
 }
 
@@ -58,6 +61,9 @@ export function applyScheduleChange(plan: PlanData, change: ScheduleChange): Pla
   }
 
   if (change.kind !== 'permanent') {
+    const previous = plan.overrides.find(entry => entry.date === change.date)
+    if (change.kind === 'daily' && previous?.customization && previous.assignment.kind === 'template'
+      && change.assignment.kind === 'template' && previous.assignment.templateId === change.assignment.templateId) return plan
     const overrides = plan.overrides.filter(({ date }) => date !== change.date)
     if (change.kind === 'daily') overrides.push({ date: change.date, assignment: change.assignment })
     return { ...plan, overrides }
@@ -78,4 +84,11 @@ export function applyScheduleChange(plan: PlanData, change: ScheduleChange): Pla
   scheduleVersions.push({ effectiveFrom, days: { ...baseDays, [weekday]: assignment } })
   scheduleVersions.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
   return { ...plan, scheduleVersions }
+}
+
+export function affectsToday(plan: PlanData, change: ScheduleChange, today: LocalDate) {
+  if (change.date === today) return true
+  if (change.kind !== 'permanent') return false
+  if (change.effectiveFrom > today || plan.overrides.some(entry => entry.date === today)) return false
+  return weekdayOf(change.date) === weekdayOf(today) || !weeklyVersionAt(today, plan.scheduleVersions)
 }

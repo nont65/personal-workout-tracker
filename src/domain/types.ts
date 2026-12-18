@@ -52,6 +52,10 @@ export interface WeeklyScheduleVersion {
 export interface DailyOverride {
   date: LocalDate
   assignment: DayAssignment
+  customization?: {
+    phases: WorkoutTemplate['phases']
+    origin: 'weekly' | 'override'
+  }
 }
 
 export interface Settings {

@@ -2,10 +2,11 @@ import { localDateAt } from '../domain/local-date'
 import { occupiedScheduleDates, previewScheduleShift, type ScheduleFields, type ScheduleShift } from '../domain/schedule-shift'
 import { finishSession, logSet, skipExercise, skipRest, startSession, updateSessionTimer, type ActiveSession, type ActualSet, type HistoryEntry, type SetPosition } from '../domain/session'
 import { addExerciseForDay, changeLibrary, emptyPlan, type LibraryCommand } from '../domain/library'
-import { applyScheduleChange, ScheduleError, type ScheduleChange } from '../domain/schedule'
-import { BackupError, type BackupV1 } from '../domain/backup'
+import { activeRestriction, saveDailyWorkout } from '../domain/daily-workout'
+import { affectsToday, applyScheduleChange, ScheduleError, type ScheduleChange } from '../domain/schedule'
+import { BackupError, type WorkoutBackup } from '../domain/backup'
 import type { TimerAction } from '../domain/rest-timer'
-import type { ExercisePrescription, Id, LocalDate, Phase, PlanData, Settings } from '../domain/types'
+import type { ExercisePrescription, Id, LocalDate, Phase, PlanData, Settings, WorkoutTemplate } from '../domain/types'
 
 const databaseName = 'personal-workout-tracker'
 const singletonKey = 'current'
@@ -20,9 +21,10 @@ export interface WorkoutState {
 }
 
 export type WorkoutCommand =
-  | { kind: 'restore'; backup: BackupV1; mode: 'plan' | 'full' }
+  | { kind: 'restore'; backup: WorkoutBackup; mode: 'plan' | 'full' }
   | { kind: 'library'; action: LibraryCommand }
   | { kind: 'schedule'; action: ScheduleChange }
+  | { kind: 'customize'; date: LocalDate; templateId: Id; phases: WorkoutTemplate['phases'] }
   | { kind: 'add-today-exercise'; date: LocalDate; phase: Phase; exercise: Omit<ExercisePrescription, 'id'> }
   | { kind: 'shift-schedule'; action: ScheduleShift }
   | { kind: 'undo-schedule-shift'; schedule: ScheduleFields }
@@ -45,10 +47,12 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 export function openWorkoutDatabase(): Promise<IDBDatabase> {
-  const request = indexedDB.open(databaseName, 1)
+  const request = indexedDB.open(databaseName, 2)
   return new Promise((resolve, reject) => {
     let blocked = false
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = event => {
+      // Version 2 excludes older writers that cannot preserve customization. Stores are unchanged.
+      if (event.oldVersion !== 0) return
       const db = request.result
       db.createObjectStore('meta').add(0, revisionKey)
       db.createObjectStore('plan')
@@ -134,17 +138,21 @@ export function writeWorkoutState(
       planStore.add(command.plan, singletonKey)
     } else if (command.kind === 'library' || command.kind === 'schedule') {
       const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
+      if (command.kind === 'schedule' && affectsToday(plan, command.action, localDateAt(new Date()))
+        && await requestResult(activeStore.get(singletonKey))) throw new ScheduleError(activeRestriction)
       const updated = command.kind === 'library'
         ? changeLibrary(plan, command.action, () => crypto.randomUUID())
         : applyScheduleChange(plan, command.action)
       planStore.put(updated, singletonKey)
-    } else if (command.kind === 'add-today-exercise') {
+    } else if (command.kind === 'add-today-exercise' || command.kind === 'customize') {
       if (command.date !== localDateAt(new Date())) throw new ScheduleError('วันที่เปลี่ยนแล้ว กรุณาเปิดหน้าวันนี้ใหม่')
       if (await requestResult(activeStore.get(singletonKey))) {
-        throw new ScheduleError('จบเซสชันที่กำลังทำอยู่ก่อนเพิ่มท่าในแผนวันนี้')
+        throw new ScheduleError(activeRestriction)
       }
       const plan = await requestResult<PlanData | undefined>(planStore.get(singletonKey)) ?? emptyPlan()
-      const updated = addExerciseForDay(plan, command.date, command.phase, command.exercise, () => crypto.randomUUID())
+      const updated = command.kind === 'customize'
+        ? saveDailyWorkout(plan, command.date, command.templateId, command.phases)
+        : addExerciseForDay(plan, command.date, command.phase, command.exercise, () => crypto.randomUUID())
       planStore.put(updated, singletonKey)
     } else if (command.kind === 'shift-schedule') {
       const current = await readState(tx)
@@ -152,6 +160,7 @@ export function writeWorkoutState(
         throw new ScheduleError('วันที่เปลี่ยนแล้ว กรุณาเปิดตัวอย่างใหม่')
       }
       if (!current.plan) throw new ScheduleError('ยังไม่มีแผนให้เลื่อน')
+      if (current.active && command.action.source <= command.action.today) throw new ScheduleError(activeRestriction)
       const result = previewScheduleShift(current.plan, command.action, occupiedScheduleDates(current))
       if (result.conflicts.length) throw new ScheduleError('มีเซสชันอยู่ในช่วงที่จะเลื่อน กรุณาตรวจวันที่ในตัวอย่าง')
       planStore.put({ ...current.plan, ...result.schedule }, singletonKey)

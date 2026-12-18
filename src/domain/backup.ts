@@ -10,9 +10,9 @@ const backupFormat = 'personal-workout-tracker'
 const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const satisfies readonly Weekday[]
 export const MAX_BACKUP_BYTES = 32 * 1024 * 1024
 
-export interface BackupV1 {
+export interface WorkoutBackup {
   format: typeof backupFormat
-  schemaVersion: 1
+  schemaVersion: 1 | 2
   exportedAt: string
   plan: PlanData
   history: HistoryEntry[]
@@ -20,8 +20,8 @@ export interface BackupV1 {
 
 export class BackupError extends Error {}
 
-export function createBackup(plan: PlanData, history: HistoryEntry[], now: Date): BackupV1 {
-  return { format: backupFormat, schemaVersion: 1, exportedAt: now.toISOString(), plan, history }
+export function createBackup(plan: PlanData, history: HistoryEntry[], now: Date): WorkoutBackup {
+  return { format: backupFormat, schemaVersion: plan.overrides.some(entry => entry.customization) ? 2 : 1, exportedAt: now.toISOString(), plan, history }
 }
 
 export function checkBackupSize(bytes: number) {
@@ -162,7 +162,7 @@ function exerciseKind(value: unknown, path: string): ExerciseKind {
   return choice(value, ['movement', 'cardio'], path)
 }
 
-function parsePlan(value: unknown): PlanData {
+function parsePlan(value: unknown, version: 1 | 2): PlanData {
   const data = object(value, 'plan')
   const exercises = list<ExerciseDefinition>(data.exercises, 'plan.exercises', (value, path) => {
     const item = object(value, path)
@@ -177,9 +177,8 @@ function parsePlan(value: unknown): PlanData {
   })
   unique(exercises, ({ id }) => id, 'plan.exercises')
   const exerciseById = new Map(exercises.map((item) => [item.id, item]))
-  const templates = list<WorkoutTemplate>(data.templates, 'plan.templates', (value, path) => {
-    const template = object(value, path)
-    const groups = parsePhases(template.phases, `${path}.phases`, (value, itemPath): ExercisePrescription => {
+  function prescriptionGroups(value: unknown, path: string) {
+    const groups = parsePhases(value, `${path}.phases`, (value, itemPath): ExercisePrescription => {
       const item = object(value, itemPath)
       const fields = parsePrescriptionFields(item, itemPath)
       const exercise = exerciseById.get(fields.exerciseId)
@@ -188,6 +187,11 @@ function parsePlan(value: unknown): PlanData {
       return { ...fields, id: string(item.id, `${itemPath}.id`, true), notes: optionalString(item.notes, `${itemPath}.notes`) }
     })
     unique(phases.flatMap((phase) => groups[phase]), (item) => item.id, `${path}.phases`)
+    return groups
+  }
+  const templates = list<WorkoutTemplate>(data.templates, 'plan.templates', (value, path) => {
+    const template = object(value, path)
+    const groups = prescriptionGroups(template.phases, path)
     return {
       id: string(template.id, `${path}.id`, true),
       name: string(template.name, `${path}.name`, true),
@@ -219,7 +223,16 @@ function parsePlan(value: unknown): PlanData {
   scheduleVersions.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
   const overrides = list<DailyOverride>(data.overrides, 'plan.overrides', (value, path) => {
     const override = object(value, path)
-    return { date: localDate(override.date, `${path}.date`), assignment: assignment(override.assignment, `${path}.assignment`) }
+    const entry: DailyOverride = { date: localDate(override.date, `${path}.date`), assignment: assignment(override.assignment, `${path}.assignment`) }
+    if (override.customization !== undefined) {
+      const field = `${path}.customization`
+      check(version === 2 && entry.assignment.kind === 'template', field, 'รายการที่ปรับต้องอยู่ในแผนฝึกของไฟล์เวอร์ชัน 2')
+      const custom = object(override.customization, field)
+      const groups = prescriptionGroups(custom.phases, field)
+      check(phases.some(phase => groups[phase].length), field, 'ต้องมีอย่างน้อยหนึ่งท่า')
+      entry.customization = { phases: groups, origin: choice(custom.origin, ['weekly', 'override'], `${field}.origin`) }
+    }
+    return entry
   })
   unique(overrides, ({ date }) => date, 'plan.overrides')
   return { exercises, templates, scheduleVersions, overrides, settings: parseSettings(data.settings, 'plan.settings') }
@@ -303,7 +316,7 @@ function parseHistoryEntry(value: unknown, path: string): HistoryEntry {
   }
 }
 
-export function parseBackup(text: string): BackupV1 {
+export function parseBackup(text: string): WorkoutBackup {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -312,10 +325,10 @@ export function parseBackup(text: string): BackupV1 {
   }
   const file = object(parsed, 'backup')
   check(file.format === backupFormat, 'format', 'ไฟล์นี้ไม่ใช่ backup ของ Personal Workout Tracker')
-  check(file.schemaVersion === 1, 'schemaVersion', 'รองรับไฟล์สำรองเวอร์ชัน 1 เท่านั้น')
+  check(file.schemaVersion === 1 || file.schemaVersion === 2, 'schemaVersion', 'รองรับไฟล์สำรองเวอร์ชัน 1 และ 2 เท่านั้น')
   const exportedAt = utcInstant(file.exportedAt, 'exportedAt')
-  const plan = parsePlan(file.plan)
+  const plan = parsePlan(file.plan, file.schemaVersion)
   const history = list(file.history, 'history', parseHistoryEntry)
   unique(history, ({ id }) => id, 'history')
-  return { format: backupFormat, schemaVersion: 1, exportedAt, plan, history }
+  return { format: backupFormat, schemaVersion: file.schemaVersion, exportedAt, plan, history }
 }
